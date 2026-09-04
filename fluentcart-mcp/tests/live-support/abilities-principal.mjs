@@ -15,7 +15,7 @@ const ABILITIES_KEYS = [
 	'FLUENTCART_ABILITIES_APP_PASSWORD',
 ]
 const APPROVED_DOCKER_TARGET_ORIGIN = 'http://localhost:9081'
-const DOCKER_WORDPRESS_SITE_ORIGIN = 'https://fchub.vcode.sh'
+const DOCKER_WORDPRESS_SITE_ORIGIN = 'https://fchub.vcode.ooo'
 
 function requiredValue(fileValues, key) {
 	const value = fileValues[key]

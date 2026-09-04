@@ -5,7 +5,7 @@
 - Source visual truth, desktop: `/Users/tomrobak/.codex/visualizations/2026/07/20/019f811a-7c46-7870-acce-d194ec3c550d/create-plan-directions/01-guided-desktop-v2.png`
 - Source visual truth, mobile Offer: `/Users/tomrobak/.codex/visualizations/2026/07/20/019f811a-7c46-7870-acce-d194ec3c550d/create-plan-directions/04-guided-mobile-revised.png`
 - Source visual truth, mobile Access: `/Users/tomrobak/.codex/visualizations/2026/07/20/019f811a-7c46-7870-acce-d194ec3c550d/create-plan-directions/05-guided-mobile-content-step.png`
-- Rendered implementation: `https://fchub.vcode.sh/wp-admin/admin.php?page=fchub-memberships#/plans/new`
+- Rendered implementation: `https://fchub.vcode.ooo/wp-admin/admin.php?page=fchub-memberships#/plans/new`
 - Desktop implementation capture: `/Users/tomrobak/.codex/visualizations/2026/07/20/019f811a-7c46-7870-acce-d194ec3c550d/guided-builder-implementation/wordpress-desktop-offer.png`
 - Mobile implementation capture: `/Users/tomrobak/.codex/visualizations/2026/07/20/019f811a-7c46-7870-acce-d194ec3c550d/guided-builder-implementation/wordpress-mobile-offer-final.png`
 - Mobile Access implementation capture: `/Users/tomrobak/.codex/visualizations/2026/07/20/019f811a-7c46-7870-acce-d194ec3c550d/guided-builder-implementation/wordpress-mobile-access.png`
@@ -96,7 +96,7 @@ final result: passed
 - Final desktop implementation: `/Users/tomrobak/.codex/visualizations/2026/07/21/content-protection-wizard/desktop-content-canvas-anchored.png`
 - Final mobile implementation: `/Users/tomrobak/.codex/visualizations/2026/07/21/content-protection-wizard/mobile-content-canvas-anchored.png`
 - Same-viewport before/after comparison: `/Users/tomrobak/.codex/visualizations/2026/07/21/content-protection-wizard/content-canvas-before-after.png`
-- Mounted implementation: `https://fchub.vcode.sh/wp-admin/admin.php?page=fchub-memberships#/content`
+- Mounted implementation: `https://fchub.vcode.ooo/wp-admin/admin.php?page=fchub-memberships#/content`
 
 ### Viewports and states
 
@@ -162,7 +162,7 @@ final result: passed
 - Final desktop top state: `/Users/tomrobak/.codex/visualizations/2026/07/21/content-protection-wizard/desktop-viewport-fit-top.png`
 - Final desktop internally scrolled state: `/Users/tomrobak/.codex/visualizations/2026/07/21/content-protection-wizard/desktop-viewport-fit-scrolled.png`
 - Final mobile state: `/Users/tomrobak/.codex/visualizations/2026/07/21/content-protection-wizard/mobile-viewport-fit.png`
-- Mounted implementation: `https://fchub.vcode.sh/wp-admin/admin.php?page=fchub-memberships#/content`
+- Mounted implementation: `https://fchub.vcode.ooo/wp-admin/admin.php?page=fchub-memberships#/content`
 
 ### Viewports and states
 
@@ -228,7 +228,7 @@ final result: passed
 ## Comparison target
 
 - Approved target: `/Users/tomrobak/.codex/generated_images/019f811a-7c46-7870-acce-d194ec3c550d/exec-d092d9b9-05a9-4a45-91b4-17add5794086.png`
-- Mounted implementation: `https://fchub.vcode.sh/wp-admin/admin.php?page=fchub-memberships#/content`
+- Mounted implementation: `https://fchub.vcode.ooo/wp-admin/admin.php?page=fchub-memberships#/content`
 - Desktop selected-state capture: `/Users/tomrobak/.codex/visualizations/2026/07/21/content-protection-wizard/desktop-selected.png`
 - Desktop access capture: `/Users/tomrobak/.codex/visualizations/2026/07/21/content-protection-wizard/desktop-access.png`
 - Desktop review capture: `/Users/tomrobak/.codex/visualizations/2026/07/21/content-protection-wizard/desktop-review.png`

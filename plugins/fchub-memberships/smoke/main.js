@@ -546,7 +546,7 @@ window.fetch = async (input, init = {}) => {
               group: 'access',
               settingKey: 'email_access_granted',
               variables: {
-                '{account_url}': { label: 'Account URL', type: 'url', sample: 'https://fchub.vcode.sh/account/' },
+                '{account_url}': { label: 'Account URL', type: 'url', sample: 'https://fchub.vcode.ooo/account/' },
                 '{resources_list}': { label: 'Protected resources', type: 'rich', sample: '<ul><li>Getting Started</li><li>Member Library</li></ul>' },
                 '{drip_schedule}': { label: 'Drip schedule', type: 'rich', sample: '<h3>Coming Soon</h3><ul><li>Advanced Workshop &mdash; Friday</li></ul>' },
               },
@@ -570,7 +570,7 @@ window.fetch = async (input, init = {}) => {
               variables: {
                 '{days}': { label: 'Days remaining', type: 'number', sample: '7' },
                 '{expires_at}': { label: 'Expiry date', type: 'date', sample: '29 July 2026' },
-                '{renewal_url}': { label: 'Renewal URL', type: 'url', sample: 'https://fchub.vcode.sh/pricing/' },
+                '{renewal_url}': { label: 'Renewal URL', type: 'url', sample: 'https://fchub.vcode.ooo/pricing/' },
                 '{resources_list}': { label: 'Protected resources', type: 'rich', sample: '<ul><li>Member Library</li><li>Private Resources</li></ul>' },
               },
               subject: 'Your {plan_name} access expires in {days} days',
@@ -592,8 +592,8 @@ window.fetch = async (input, init = {}) => {
               settingKey: 'email_access_revoked',
               variables: {
                 '{reason}': { label: 'Reason', type: 'text', sample: 'Your membership has ended.' },
-                '{support_url}': { label: 'Support URL', type: 'url', sample: 'https://fchub.vcode.sh/contact/' },
-                '{repurchase_url}': { label: 'Purchase URL', type: 'url', sample: 'https://fchub.vcode.sh/pricing/' },
+                '{support_url}': { label: 'Support URL', type: 'url', sample: 'https://fchub.vcode.ooo/contact/' },
+                '{repurchase_url}': { label: 'Purchase URL', type: 'url', sample: 'https://fchub.vcode.ooo/pricing/' },
               },
               subject: 'Your {plan_name} access has ended',
               preheader: 'A helpful explanation and a clear next step.',
@@ -614,7 +614,7 @@ window.fetch = async (input, init = {}) => {
               group: 'lifecycle',
               settingKey: 'email_membership_paused',
               variables: {
-                '{resume_url}': { label: 'Resume URL', type: 'url', sample: 'https://fchub.vcode.sh/account/' },
+                '{resume_url}': { label: 'Resume URL', type: 'url', sample: 'https://fchub.vcode.ooo/account/' },
               },
               subject: 'Your {plan_name} membership is paused',
               preheader: 'Membership is paused and can be resumed from the account.',
@@ -632,7 +632,7 @@ window.fetch = async (input, init = {}) => {
               group: 'lifecycle',
               settingKey: 'email_membership_resumed',
               variables: {
-                '{account_url}': { label: 'Account URL', type: 'url', sample: 'https://fchub.vcode.sh/account/' },
+                '{account_url}': { label: 'Account URL', type: 'url', sample: 'https://fchub.vcode.ooo/account/' },
                 '{expires_at}': { label: 'Expiry date', type: 'date', sample: '21 August 2026' },
               },
               subject: 'Your {plan_name} membership is active again',
@@ -654,7 +654,7 @@ window.fetch = async (input, init = {}) => {
               variables: {
                 '{days}': { label: 'Days remaining', type: 'number', sample: '3' },
                 '{trial_ends_at}': { label: 'Trial end date', type: 'date', sample: '25 July 2026' },
-                '{upgrade_url}': { label: 'Upgrade URL', type: 'url', sample: 'https://fchub.vcode.sh/pricing/' },
+                '{upgrade_url}': { label: 'Upgrade URL', type: 'url', sample: 'https://fchub.vcode.ooo/pricing/' },
               },
               subject: 'Your {plan_name} trial ends in {days} days',
               preheader: 'A timely reminder before the trial ends.',
@@ -672,7 +672,7 @@ window.fetch = async (input, init = {}) => {
               group: 'trial',
               settingKey: 'email_trial_converted',
               variables: {
-                '{account_url}': { label: 'Account URL', type: 'url', sample: 'https://fchub.vcode.sh/account/' },
+                '{account_url}': { label: 'Account URL', type: 'url', sample: 'https://fchub.vcode.ooo/account/' },
                 '{expires_at}': { label: 'Expiry date', type: 'date', sample: '22 July 2027' },
               },
               subject: 'Welcome to your paid {plan_name} membership',
@@ -693,7 +693,7 @@ window.fetch = async (input, init = {}) => {
               settingKey: 'email_drip_unlocked',
               variables: {
                 '{resource_title}': { label: 'Resource title', type: 'text', sample: 'Advanced Workshop' },
-                '{resource_url}': { label: 'Resource URL', type: 'url', sample: 'https://fchub.vcode.sh/members/advanced-workshop/' },
+                '{resource_url}': { label: 'Resource URL', type: 'url', sample: 'https://fchub.vcode.ooo/members/advanced-workshop/' },
                 '{progress}': { label: 'Drip progress', type: 'rich', sample: '<p><strong>3 of 8</strong> resources unlocked</p>' },
                 '{next_drip_item}': { label: 'Next drip item', type: 'rich', sample: '<p>Next: Member Q&amp;A on Friday</p>' },
               },

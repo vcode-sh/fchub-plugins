@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { runVitest } from '../../scripts/run-live-tests.mjs'
 import { runAbilitiesLauncher } from './abilities-principal.mjs'
 
-function dockerSite(siteOrigin = 'https://fchub.vcode.sh') {
+function dockerSite(siteOrigin = 'https://fchub.vcode.ooo') {
 	const state = { provisioned: 0, cleaned: 0, testRuns: 0 }
 	const observed = { childEnv: null as NodeJS.ProcessEnv | null }
 	return {
@@ -66,7 +66,7 @@ describe('Abilities live launcher target binding', () => {
 		)
 	})
 
-	it.each(['http://localhost:9082', 'https://fchub.vcode.sh'])(
+	it.each(['http://localhost:9082', 'https://fchub.vcode.ooo'])(
 		'rejects non-bound target %s before any principal or MCP mutation',
 		async (target) => {
 			const site = dockerSite()

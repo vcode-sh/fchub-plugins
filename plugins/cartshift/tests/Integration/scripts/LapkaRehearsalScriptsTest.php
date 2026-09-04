@@ -47,11 +47,11 @@ final class LapkaRehearsalScriptsTest extends TestCase
             return $config;
         }];
         yield 'shared production-like bind' => [static function (array $config): array {
-            $config['services']['source-wordpress']['volumes'][0]['source'] = '/Users/tomrobak/_projects_/fchub-repo/fchub-playground';
+            $config['services']['source-wordpress']['volumes'][0]['source'] = '/home/vcode/projects/fchub-repo/fchub-playground';
             return $config;
         }];
         yield 'routable WordPress URL' => [static function (array $config): array {
-            $config['services']['source-wordpress']['environment']['WORDPRESS_HOME'] = 'https://fchub.vcode.sh';
+            $config['services']['source-wordpress']['environment']['WORDPRESS_HOME'] = 'https://fchub.vcode.ooo';
             return $config;
         }];
     }
