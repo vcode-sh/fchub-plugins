@@ -1,0 +1,8 @@
+/vendor/
+/.phpunit.cache/
+/node_modules/
+/tests/surface/generated/
+/test-results/
+/playwright-report/
+
+/tests/live/.runtime/

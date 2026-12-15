@@ -1,0 +1,26 @@
+{
+    "apiVersion": 3,
+    "name": "fchub-customer-portal/downloads",
+    "title": "Downloads",
+    "category": "widgets",
+    "icon": "download",
+    "textdomain": "fchub-customer-portal",
+    "ancestor": [
+        "fchub-customer-portal/dashboard"
+    ],
+    "usesContext": [
+        "fchub-customer-portal/widget-context"
+    ],
+    "attributes": {
+        "count": {
+            "type": "integer",
+            "default": 5,
+            "minimum": 1,
+            "maximum": 10
+        }
+    },
+    "supports": {
+        "html": false
+    },
+    "editorScript": "fchub-cp-widgets-editor"
+}

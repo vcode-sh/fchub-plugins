@@ -17,6 +17,7 @@ on:
       - '.github/workflows/ci.yml'
       - '.github/workflows/ci-memberships-contract.test.mjs'
       - '.github/workflows/ci-cartshift-contract.test.mjs'
+      - '.github/workflows/ci-customer-portal-contract.test.mjs'
       - '.github/workflows/ci-wporg-contract.test.mjs'
       - '.github/workflows/fchub-ci-contract.test.mjs'
       - '.github/workflows/release.yml'
@@ -32,6 +33,7 @@ on:
       - 'tests/repository/plugin-dependency-locks.test.mjs'
       - 'tests/repository/plugin-version-contract.test.mjs'
       - 'tests/repository/wporg-package-contract.test.mjs'
+      - 'tests/repository/customer-portal-package-contract.test.mjs'
       - 'tests/repository/wporg-updater-sync-contract.test.mjs'
       - 'tests/repository/wporg-metadata-contract.test.mjs'
       - 'tests/repository/wporg-previous-release-contract.test.mjs'
@@ -55,6 +57,7 @@ on:
       - '.github/workflows/ci.yml'
       - '.github/workflows/ci-memberships-contract.test.mjs'
       - '.github/workflows/ci-cartshift-contract.test.mjs'
+      - '.github/workflows/ci-customer-portal-contract.test.mjs'
       - '.github/workflows/ci-wporg-contract.test.mjs'
       - '.github/workflows/fchub-ci-contract.test.mjs'
       - '.github/workflows/release.yml'
@@ -70,6 +73,7 @@ on:
       - 'tests/repository/plugin-dependency-locks.test.mjs'
       - 'tests/repository/plugin-version-contract.test.mjs'
       - 'tests/repository/wporg-package-contract.test.mjs'
+      - 'tests/repository/customer-portal-package-contract.test.mjs'
       - 'tests/repository/wporg-updater-sync-contract.test.mjs'
       - 'tests/repository/wporg-metadata-contract.test.mjs'
       - 'tests/repository/wporg-previous-release-contract.test.mjs'
@@ -141,7 +145,7 @@ jobs:
           node-version: '26'
 
       - name: Run owned workflow contracts
-        run: node --test scripts/ci-scope.test.mjs .github/workflows/ci-memberships-contract.test.mjs .github/workflows/ci-cartshift-contract.test.mjs .github/workflows/ci-wporg-contract.test.mjs .github/workflows/release-memberships-contract.test.mjs .github/workflows/release-wporg-gates-contract.test.mjs
+        run: node --test scripts/ci-scope.test.mjs .github/workflows/ci-memberships-contract.test.mjs .github/workflows/ci-cartshift-contract.test.mjs .github/workflows/ci-customer-portal-contract.test.mjs .github/workflows/ci-wporg-contract.test.mjs .github/workflows/release-memberships-contract.test.mjs .github/workflows/release-wporg-gates-contract.test.mjs
 
       - name: Run WordPress.org directory asset contracts
         run: node --test tests/repository/wporg-directory-assets-contract.test.mjs tests/repository/wporg-directory-screenshots-contract.test.mjs tests/repository/wporg-asset-approval-contract.test.mjs
@@ -212,6 +216,68 @@ jobs:
         if: matrix.plugin == 'fchub-wishlist'
         working-directory: plugins/fchub-wishlist
         run: bash scripts/check-loc.sh
+
+  customer-portal:
+    name: Customer Portal (PHP ${{ matrix.php_version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php_version: ['8.4', '8.5']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: ${{ matrix.php_version }}
+          tools: composer:v2
+          coverage: none
+
+      - name: Install dependencies
+        working-directory: plugins/fchub-customer-portal
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Audit Composer dependencies
+        working-directory: plugins/fchub-customer-portal
+        run: composer audit --locked --no-interaction
+
+      - name: Run PHPUnit
+        working-directory: plugins/fchub-customer-portal
+        run: composer test
+
+      - name: Install pinned static analysis dependencies
+        if: matrix.php_version == '8.5'
+        run: bash scripts/wporg/install-static-analysis-dependencies.sh fchub-customer-portal
+
+      - name: Run PHP coding standards
+        if: matrix.php_version == '8.5'
+        working-directory: plugins/fchub-customer-portal
+        run: composer lint
+
+      - name: Run PHP static analysis
+        if: matrix.php_version == '8.5'
+        working-directory: plugins/fchub-customer-portal
+        run: composer analyse
+
+      - name: Setup Node.js
+        if: matrix.php_version == '8.5'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: Run JavaScript behaviour tests
+        if: matrix.php_version == '8.5'
+        working-directory: plugins/fchub-customer-portal
+        run: npm run test:js
+
+      - name: Verify production package
+        if: matrix.php_version == '8.5'
+        run: node --test tests/repository/customer-portal-package-contract.test.mjs
 
   wporg-package:
     name: WordPress.org package (${{ matrix.plugin }})

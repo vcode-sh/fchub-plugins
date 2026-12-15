@@ -1,0 +1,16 @@
+{
+  "name": "fchub-customer-portal-surface-tests",
+  "private": true,
+  "scripts": {
+    "test:surface": "node tests/surface/run.mjs",
+    "test:js": "node --test tests/js/*.test.js",
+    "test:interactive": "node tests/interactive/run.mjs",
+    "test:handoff": "node tests/handoff/run.mjs",
+    "test:home": "node tests/home/run.mjs",
+    "test:live": "node tests/live/run.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1"
+  },
+  "type": "module"
+}

@@ -138,7 +138,14 @@ test("source gates run the applicable PHP and Memberships frontend suites", () =
       source.indexOf("run-source-gates.sh"),
     "Pinned external sources must exist before the PHP 8.5 static gate",
   );
-  assert.match(staticAnalysisDependencies, /fluent-cart \\\n+\s+1\.6\.0 \\\n+\s+1c8463feee35527cdd344aa87558afa8cd0e9de07e1a5e14f4e1e8984784e6b4/);
+  assert.match(
+    staticAnalysisDependencies,
+    /fchub-p24\|fchub-fakturownia\|fchub-multi-currency\|fchub-wishlist\)\s+core_version=1\.6\.0\s+core_checksum=1c8463feee35527cdd344aa87558afa8cd0e9de07e1a5e14f4e1e8984784e6b4/,
+  );
+  assert.match(
+    staticAnalysisDependencies,
+    /install_dependency\s+\\\s+fluent-cart\s+\\\s+"\$core_version"\s+\\\s+"\$core_checksum"/,
+  );
   assert.match(staticAnalysisDependencies, /fluent-crm \\\n+\s+3\.1\.10 \\\n+\s+d38ccfaf9f59cc8b40f964c4b706de1c779347f305b7ade32943681f9aec99b2/);
   assert.match(staticAnalysisDependencies, /--proto '=https'/);
   assert.match(staticAnalysisDependencies, /verify_checksum/);

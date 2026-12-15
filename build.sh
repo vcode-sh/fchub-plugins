@@ -20,6 +20,7 @@ ALL_PLUGINS=(
     "fchub-fakturownia|fchub-fakturownia.php"
     "fchub-memberships|fchub-memberships.php"
     "fchub-portal-extender|fchub-portal-extender.php"
+    "fchub-customer-portal|fchub-customer-portal.php"
     "fchub-wishlist|fchub-wishlist.php"
     "fchub-multi-currency|fchub-multi-currency.php"
     "cartshift|cartshift.php"
@@ -119,7 +120,7 @@ usage() {
     printf "Build distribution ZIPs for FCHub plugins, each with a SHA-256 sidecar.\n\n"
     printf '%b' "${BOLD}Arguments:${NC}\n"
     printf "  plugin-slug    Build only the specified plugin (optional)\n"
-    printf "                 Valid slugs: fchub, fchub-p24, fchub-fakturownia, fchub-memberships, fchub-portal-extender, fchub-wishlist, fchub-multi-currency, cartshift\n"
+    printf "                 Valid slugs: fchub, fchub-p24, fchub-fakturownia, fchub-memberships, fchub-portal-extender, fchub-customer-portal, fchub-wishlist, fchub-multi-currency, cartshift\n"
     printf "                 Archived (built only when named): fchub-stream\n\n"
     printf '%b' "${BOLD}Examples:${NC}\n"
     printf "  ./build.sh                    Build all plugins except the archived ones\n"
@@ -404,7 +405,8 @@ updater_sync_count=0
 for entry in "${PLUGINS[@]}"; do
     IFS='|' read -r sync_slug _ <<< "$entry"
 
-    if is_wordpress_org_plugin "$sync_slug"; then
+    # The unpublished Portal has no updater registration or release channel.
+    if [ "$sync_slug" = "fchub-customer-portal" ] || is_wordpress_org_plugin "$sync_slug"; then
         continue
     fi
 
@@ -540,8 +542,8 @@ for entry in "${PLUGINS[@]}"; do
             [[ -z "$line" || "$line" =~ ^# ]] && continue
             exclude_args+=(--exclude="$line")
         done < "$distignore"
-    else
-        # Fallback excludes if no .distignore
+    elif [ "$slug" != "fchub-customer-portal" ]; then
+        # Portal uses its production allowlist below; other plugins retain these defaults.
         warn "No .distignore found, using defaults"
         exclude_args=(
             --exclude='node_modules/'
@@ -566,7 +568,16 @@ for entry in "${PLUGINS[@]}"; do
     fi
 
     # rsync plugin files
-    rsync -a "${exclude_args[@]}" "$plugin_dir/" "$tmp_dir/$slug/"
+    if [ "$slug" = "fchub-customer-portal" ]; then
+        # Editor previews are production PHP; development artefacts and symlinks are not.
+        rsync -a --no-links --prune-empty-dirs --include="/$main_file" \
+            --include='/app/' --include='/app/**/' --include='/app/**.php' \
+            --include='/blocks/' --include='/blocks/**/' \
+            --include='/blocks/**.json' --include='/blocks/**.js' --include='/blocks/**.css' \
+            --exclude='*' "$plugin_dir/" "$tmp_dir/$slug/"
+    else
+        rsync -a "${exclude_args[@]}" "$plugin_dir/" "$tmp_dir/$slug/"
+    fi
 
     # Create ZIP from normalised metadata and a locale-independent path order.
     # -X strips host-specific extra fields; feeding an explicit list avoids the

@@ -1,0 +1,18 @@
+{
+    "apiVersion": 3,
+    "name": "fchub-customer-portal/greeting",
+    "title": "Greeting",
+    "category": "widgets",
+    "icon": "admin-users",
+    "textdomain": "fchub-customer-portal",
+    "ancestor": [
+        "fchub-customer-portal/dashboard"
+    ],
+    "usesContext": [
+        "fchub-customer-portal/widget-context"
+    ],
+    "supports": {
+        "html": false
+    },
+    "editorScript": "fchub-cp-widgets-editor"
+}

@@ -1,0 +1,172 @@
+@layer fchub-portal {
+    .fcp-dashboard {
+        container-type: inline-size;
+        color: var(--fcp-text, currentColor);
+        background: var(--fcp-surface, Canvas);
+        --fcp-border: color-mix(in srgb, currentColor 16%, transparent);
+        --fcp-muted: color-mix(in srgb, currentColor 72%, transparent);
+        --fcp-tint: color-mix(in srgb, currentColor 4%, transparent);
+        overflow-wrap: anywhere;
+    }
+    .fcp-dashboard *, .fcp-dashboard *::before, .fcp-dashboard *::after { box-sizing: border-box; }
+    .fcp-form { display: grid; gap: 1rem; }
+    .fcp-form-fields { display: grid; gap: 1rem; }
+    .fcp-field { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr); gap: .5rem 1rem; align-items: start; }
+    .fcp-field :where(input, select, textarea) { width: 100%; min-width: 0; font: inherit; color: inherit; background: var(--fcp-surface); border: 1px solid var(--fcp-border); border-radius: var(--fcp-radius); padding: .65rem; }
+    .fcp-form :where(button) { font: inherit; }
+    .fcp-form[aria-busy="true"] { cursor: progress; }
+    .fcp-form :where(button:disabled) { opacity: .65; cursor: default; }
+    .fcp-form-status { font-size: .875em; }
+    .fcp-form-status [role="alert"] { border-inline-start: 3px solid currentColor; padding-inline-start: .75rem; }
+    @container (max-width: 32rem) { .fcp-field { grid-template-columns: minmax(0, 1fr); } }
+    .fcp-header { display: flex; align-items: center; gap: 1rem; padding-block-end: 1.75rem; border-block-end: 1px solid var(--fcp-border); margin-block-end: 2rem; }
+    .fcp-avatar { flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
+    .fcp-identity { min-width: 0; flex: 1; }
+    .fcp-customer-name { font-size: 1.25em; line-height: 1.3; margin: 0; }
+    .fcp-identity p { margin: .25rem 0 0; font-size: .875em; }
+    .fcp-logout { font-size: .875em; white-space: nowrap; }
+    .fcp-layout { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); gap: var(--fcp-gap); align-items: start; }
+    .fcp-layout[data-density="compact"] { --fcp-gap: 1rem; --fcp-cell-space: .65rem; }
+    .fcp-navigation, .fcp-content, .fcp-view, .fcp-grid > * { min-width: 0; }
+    .fcp-navigation ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .25rem; }
+    .fcp-navigation li { margin: 0; padding: 0; }
+    .fcp-nav-link { display: flex; align-items: center; gap: .65rem; padding: .75rem 1rem; border-radius: var(--fcp-radius); color: inherit; text-decoration: none; }
+    .fcp-nav-link:hover { background: var(--fcp-tint); }
+    .fcp-nav-link[aria-current="page"] { background: color-mix(in oklab, var(--fcp-accent) 12%, var(--fcp-surface)); color: var(--fcp-text); font-weight: 600; }
+    .fcp-nav-icon { display: inline-flex; flex: 0 0 1.25rem; width: 1.25rem; height: 1.25rem; object-fit: contain; }
+    .fcp-nav-icon svg { width: 100%; height: 100%; }
+    .fcp-dashboard :where(a, button, input, select, textarea):focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    .fcp-view-header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 1rem; margin-block-end: 1.5rem; }
+    .fcp-view-header :where(h2, h3, p) { margin: 0; }
+    .fcp-view-header h2 { font-size: 1.5em; line-height: 1.25; }
+    .fcp-view-header p { margin-block-start: .5rem; }
+    .fcp-card, .fcp-message, .fcp-empty { border: 1px solid var(--fcp-border); border-radius: var(--fcp-radius); padding: var(--fcp-cell-space, 1.5rem); }
+    .fcp-card > :first-child, .fcp-message > :first-child, .fcp-empty > :first-child { margin-block-start: 0; }
+    .fcp-card > :last-child, .fcp-message > :last-child, .fcp-empty > :last-child { margin-block-end: 0; }
+    .fcp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--fcp-gap); }
+    .fcp-meta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .5rem 1rem; margin-block: 1rem; }
+    .fcp-meta :where(dt, dd) { margin: 0; }
+    .fcp-meta dt, .fcp-muted { color: var(--fcp-muted); }
+    .fcp-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--fcp-border); border-radius: var(--fcp-radius); }
+    .fcp-table { width: 100%; border-collapse: collapse; text-align: start; margin: 0; font-size: .9375em; }
+    .fcp-table :where(th, td) { padding: var(--fcp-cell-space, 1rem); border: 0; border-block-end: 1px solid var(--fcp-border); vertical-align: top; text-align: start; }
+    .fcp-table th { background: var(--fcp-tint); font-size: .875em; font-weight: 600; }
+    .fcp-table tr:last-child td { border-block-end: 0; }
+    .fcp-table :where(a, p) { overflow-wrap: anywhere; }
+    .fcp-table p { margin-block: .25rem; }
+    .fcp-status { display: inline-block; padding: .2em .65em; border: 1px solid var(--fcp-border); border-radius: 999px; font-size: .8125em; line-height: 1.5; background: var(--fcp-tint); }
+    .fcp-status--positive { background: color-mix(in srgb, var(--fcp-accent) 12%, var(--fcp-surface)); }
+    .fcp-status--warning { border-style: dashed; background: color-mix(in srgb, currentColor 8%, var(--fcp-surface)); }
+    .fcp-status--negative { border-color: currentColor; font-weight: 600; }
+    .fcp-status--neutral { color: var(--fcp-muted); }
+    .fcp-actions, .fcp-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+    .fcp-actions .wp-element-button { display: inline-block; border-radius: var(--fcp-radius); background: var(--fcp-accent); color: var(--fcp-on-accent); padding: .65em 1em; text-decoration: none; }
+    .fcp-pagination { justify-content: space-between; margin-block-start: 1.5rem; }
+    .fcp-dashboard :where(input, select, textarea) { max-width: 100%; font: inherit; }
+    .fcp-layout[data-navigation="tabs"] { grid-template-columns: minmax(0, 1fr); }
+    .fcp-layout[data-navigation="tabs"] .fcp-navigation { overflow-x: auto; padding: .25rem; }
+    .fcp-layout[data-navigation="tabs"] .fcp-navigation ul { flex-direction: row; width: max-content; min-width: 100%; }
+    .fcp-layout[data-navigation="tabs"] .fcp-nav-link { white-space: nowrap; }
+    @container (max-width: 48rem) {
+        .fcp-layout { grid-template-columns: minmax(0, 1fr); }
+        .fcp-navigation { overflow-x: auto; padding: .25rem; }
+        .fcp-navigation ul { flex-direction: row; width: max-content; min-width: 100%; }
+        .fcp-nav-link { white-space: nowrap; }
+        .fcp-header { flex-wrap: wrap; margin-block-end: 1.25rem; padding-block-end: 1.25rem; }
+    }
+}
+
+.fcp-fluentcart {
+    --fct-card-bg-color: var(--fcp-surface);
+    --fct-customer-dashboard-primary-text-color: var(--fcp-text);
+    --fct-customer-dashboard-title-color: var(--fcp-text);
+    --fct-customer-dashboard-input-text: var(--fcp-text);
+    --fct-customer-dashboard-el-input-text: var(--fcp-text);
+    --fct-customer-dashboard-secondary-btn-text: var(--fcp-text);
+    --fct-customer-dashboard-nav-active-text-color: var(--fcp-text);
+    --fct-customer-dashboard-secondary-text-color: var(--fcp-muted);
+    --fct-customer-dashboard-sub-title-color: var(--fcp-muted);
+    --fct-customer-dashboard-text-color: var(--fcp-muted);
+    --fct-customer-dashboard-meta-text-color: var(--fcp-muted);
+    --fct-customer-dashboard-faint-text-color: var(--fcp-muted);
+    --fct-customer-dashboard-label-text-color: var(--fcp-muted);
+    --fct-customer-dashboard-caption-text-color: var(--fcp-muted);
+    --fct-customer-dashboard-hint-text-color: var(--fcp-muted);
+    --fct-customer-dashboard-note-text-color: var(--fcp-muted);
+    --fct-customer-dashboard-input-placeholder: var(--fcp-muted);
+    --fct-customer-dashboard-nav-text-color: var(--fcp-muted);
+    --fct-customer-dashboard-paginator-text-color: var(--fcp-muted);
+    --fct-customer-dashboard-link-color: var(--fcp-accent);
+    --fct-customer-dashboard-link-hover-color: var(--fcp-accent);
+    --fct-customer-dashboard-info-link-color: var(--fcp-accent);
+    --fct-customer-dashboard-blue-link-color: var(--fcp-accent);
+    --fct-customer-dashboard-focus-border-color: var(--fcp-accent);
+    --fct-customer-dashboard-nav-active-bar-color: var(--fcp-accent);
+    --fct-customer-dashboard-card-bg: var(--fcp-surface);
+    --fct-customer-dashboard-input-bg: var(--fcp-surface);
+    --fct-customer-dashboard-secondary-btn-bg: var(--fcp-surface);
+    --fct-customer-dashboard-surface-alt: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --fct-customer-dashboard-surface-muted: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --fct-customer-dashboard-surface-neutral: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --fct-customer-dashboard-code-bg: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --fct-customer-dashboard-chip-bg: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --fct-customer-dashboard-nav-active-bg-color: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --fct-customer-dashboard-hover-bg: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --fct-customer-dashboard-hover-strong-bg: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --fct-customer-dashboard-soft-hover-bg: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --fct-customer-dashboard-info-panel-bg: color-mix(in srgb, var(--fcp-accent) 10%, var(--fcp-surface));
+    --fct-customer-dashboard-border-color: var(--fcp-border);
+    --fct-customer-dashboard-divider-color: var(--fcp-border);
+    --fct-customer-dashboard-row-divider-color: var(--fcp-border);
+    --fct-customer-dashboard-rule-color: var(--fcp-border);
+    --fct-customer-dashboard-scrollbar-thumb: var(--fcp-border);
+    --fct-customer-dashboard-secondary-btn-border: var(--fcp-border);
+    --fct-customer-dashboard-input-border: var(--fcp-border);
+    --fct-customer-dashboard-btn-bg-color: var(--fcp-accent);
+    --fct-customer-dashboard-btn-border-color: var(--fcp-accent);
+    --fct-customer-dashboard-btn-hover-bg-color: var(--fcp-accent);
+    --fct-customer-dashboard-check-bg: var(--fcp-accent);
+    --fct-customer-dashboard-paginator-items-active-bg: var(--fcp-accent);
+    --fct-customer-dashboard-paginator-items-active-border: var(--fcp-accent);
+    --fct-customer-dashboard-btn-text-color: var(--fcp-on-accent);
+    --fct-customer-dashboard-btn-hover-text-color: var(--fcp-on-accent);
+    --fct-customer-dashboard-check-icon: var(--fcp-on-accent);
+    --fct-customer-dashboard-paginator-items-active-color: var(--fcp-on-accent);
+
+    --el-color-primary: var(--fcp-accent);
+    --el-color-primary-light-3: color-mix(in srgb, var(--fcp-accent) 70%, var(--fcp-surface));
+    --el-color-primary-light-5: color-mix(in srgb, var(--fcp-accent) 50%, var(--fcp-surface));
+    --el-color-primary-light-7: color-mix(in srgb, var(--fcp-accent) 30%, var(--fcp-surface));
+    --el-color-primary-light-8: color-mix(in srgb, var(--fcp-accent) 20%, var(--fcp-surface));
+    --el-color-primary-light-9: color-mix(in srgb, var(--fcp-accent) 10%, var(--fcp-surface));
+    --el-color-primary-dark-2: color-mix(in srgb, var(--fcp-accent) 80%, #000);
+    --el-bg-color: var(--fcp-surface);
+    --el-bg-color-overlay: var(--fcp-surface);
+    --el-fill-color-blank: var(--fcp-surface);
+    --el-fill-color: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --el-fill-color-light: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --el-fill-color-lighter: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --el-fill-color-dark: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --el-disabled-bg-color: color-mix(in srgb, var(--fcp-text) 4%, var(--fcp-surface));
+    --el-text-color-primary: var(--fcp-text);
+    --el-text-color-regular: var(--fcp-text);
+    --el-text-color-secondary: var(--fcp-muted);
+    --el-text-color-placeholder: var(--fcp-muted);
+    --el-text-color-disabled: var(--fcp-muted);
+    --el-disabled-text-color: var(--fcp-muted);
+    --el-border-color: var(--fcp-border);
+    --el-border-color-light: var(--fcp-border);
+    --el-border-color-lighter: var(--fcp-border);
+    --el-border-color-extra-light: var(--fcp-border);
+    --el-border-color-darker: var(--fcp-border);
+    --el-border-color-hover: var(--fcp-border);
+    --el-fill-color-darker: var(--fcp-border);
+    --el-disabled-border-color: var(--fcp-border);
+    --el-border: 1px solid var(--fcp-border);
+    --el-mask-color: color-mix(in srgb, var(--fcp-surface) 90%, transparent);
+    --el-mask-color-extra-light: color-mix(in srgb, var(--fcp-surface) 30%, transparent);
+
+    --fct-container-radius: var(--fcp-radius);
+    --fct-btn-radius: var(--fcp-radius);
+    --fct-popup-radius: var(--fcp-radius);
+}

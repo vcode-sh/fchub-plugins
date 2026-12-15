@@ -1,0 +1,15 @@
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+    level: 8
+    paths:
+        - app
+        - fchub-customer-portal.php
+    bootstrapFiles:
+        - vendor/autoload.php
+    scanDirectories:
+        - ../../../fchub-playground/wp-content/plugins/fluent-cart/app
+        - ../../../fchub-playground/wp-content/plugins/fluent-cart/api
+        - ../../../fchub-playground/wp-content/plugins/fluent-cart/vendor/wpfluent
+    treatPhpDocTypesAsCertain: false

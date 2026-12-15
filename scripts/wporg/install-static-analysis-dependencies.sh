@@ -53,7 +53,14 @@ install_dependency() {
 }
 
 case "$plugin_slug" in
-    fchub-p24|fchub-fakturownia|fchub-multi-currency|fchub-wishlist) ;;
+    fchub-customer-portal)
+        core_version=2.3.1
+        core_checksum=dcd1af4986129b61e933bd07d9d71ca04087bbf0a7e947421a2ed065cc9f98c1
+        ;;
+    fchub-p24|fchub-fakturownia|fchub-multi-currency|fchub-wishlist)
+        core_version=1.6.0
+        core_checksum=1c8463feee35527cdd344aa87558afa8cd0e9de07e1a5e14f4e1e8984784e6b4
+        ;;
     *)
         printf 'Unsupported static-analysis target: %s\n' "$plugin_slug" >&2
         exit 2
@@ -64,8 +71,8 @@ mkdir -p "$dependency_root"
 
 install_dependency \
     fluent-cart \
-    1.6.0 \
-    1c8463feee35527cdd344aa87558afa8cd0e9de07e1a5e14f4e1e8984784e6b4
+    "$core_version" \
+    "$core_checksum"
 
 case "$plugin_slug" in
     fchub-multi-currency|fchub-wishlist)

@@ -1,0 +1,12 @@
+import {execFileSync, spawnSync} from 'node:child_process';
+import {mkdirSync, writeFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const data = JSON.parse(execFileSync('docker', ['exec','fchub-playground_wpcli','php','/fchub-src/fchub-customer-portal/tests/interactive/export.php'], {encoding:'utf8',maxBuffer:16*1024*1024}));
+if (!data.cleanup.rolledBack || data.cleanup.transaction !== '0') throw Error('Fixture was not rolled back before browser start.');
+mkdirSync(new URL('./generated/',import.meta.url),{recursive:true});
+writeFileSync(new URL('./generated/manifest.json',import.meta.url),JSON.stringify(data));
+console.log(`Actual WordPress ${data.runtime} modules exported; synthetic fixture rolled back before Chromium.`);
+const env = {...process.env}; delete env.NO_COLOR;
+const run = spawnSync(process.execPath,[root+'node_modules/@playwright/test/cli.js','test','-c',root+'playwright.interactive.config.mjs'],{cwd:root,env,stdio:'inherit'});
+process.exitCode = run.status ?? 1;
