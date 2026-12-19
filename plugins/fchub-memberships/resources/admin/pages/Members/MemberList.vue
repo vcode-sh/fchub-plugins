@@ -235,7 +235,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowRight } from '@element-plus/icons-vue'
@@ -360,7 +360,6 @@ async function fetchMembers() {
     if (filters.plan_id) params.plan_id = filters.plan_id
     if (filters.status) params.status = filters.status
     if (filters.expires_within) params.expires_within = filters.expires_within
-    if (filters.expires_within) params.expires_within = filters.expires_within
 
     const response = await membersApi.list(params)
     if (requestId !== requestSequence) return
@@ -437,6 +436,21 @@ async function handleGrant() {
   }
 }
 
+function serializeExportCsv(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return ''
+  const headers = Object.keys(rows[0])
+  const sanitizeCell = (value) => {
+    const str = value == null ? '' : String(value)
+    const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str
+    return `"${safe.replace(/"/g, '""')}"`
+  }
+  const lines = [headers.join(',')]
+  for (const row of rows) {
+    lines.push(headers.map((key) => sanitizeCell(row[key])).join(','))
+  }
+  return `${lines.join('\n')}\n`
+}
+
 async function handleExport() {
   exporting.value = true
   try {
@@ -446,7 +460,13 @@ async function handleExport() {
     if (filters.status) params.status = filters.status
 
     const response = await membersApi.export(params)
-    const csvContent = response.csv || response.data || response
+    const csvContent = typeof response?.csv === 'string'
+      ? response.csv
+      : Array.isArray(response?.data)
+        ? serializeExportCsv(response.data)
+        : typeof response === 'string'
+          ? response
+          : ''
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -631,6 +651,10 @@ function formatDate(dateStr) {
 onMounted(() => {
   fetchMembers()
   fetchPlanOptions()
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer)
 })
 </script>
 

@@ -41,16 +41,31 @@ class MenuProtection
      */
     public function filterMenuObjects(array $items, object $args): array
     {
-        if (is_admin()) {
+        if (is_admin() || $items === []) {
+            return $items;
+        }
+
+        // Batch-load all menu_item rules once (0 queries when no protection rules exist)
+        $menuRules = $this->ruleRepo->getIndexedByResourceType('menu_item');
+        if ($menuRules === []) {
             return $items;
         }
 
         $userId = get_current_user_id();
         $filtered = [];
+        $hiddenIds = [];
 
         foreach ($items as $item) {
+            $itemId = (int) $item->ID;
+            $parentId = (int) ($item->menu_item_parent ?? 0);
+
+            if ($parentId > 0 && isset($hiddenIds[$parentId])) {
+                $hiddenIds[$itemId] = true;
+                continue;
+            }
+
             if (!$this->shouldShowItem($item, $userId)) {
-                $rule = $this->getMenuItemRule((int) $item->ID);
+                $rule = $menuRules[(string) $itemId] ?? null;
                 if ($rule) {
                     $meta = $rule['meta'] ?? [];
                     $replacementText = $meta['replacement_text'] ?? '';
@@ -62,16 +77,30 @@ class MenuProtection
                     }
                 }
 
-                // Remove child items when parent is hidden
-                $parentId = (int) $item->ID;
-                $items = array_filter($items, function ($child) use ($parentId) {
-                    return (int) $child->menu_item_parent !== $parentId;
-                });
-
+                $hiddenIds[$itemId] = true;
                 continue;
             }
 
             $filtered[] = $item;
+        }
+
+        // Fixpoint prune in case any child menu item appeared before its hidden parent in $items
+        if ($hiddenIds !== []) {
+            $changed = true;
+            while ($changed) {
+                $changed = false;
+                $remaining = [];
+                foreach ($filtered as $item) {
+                    $parentId = (int) ($item->menu_item_parent ?? 0);
+                    if ($parentId > 0 && isset($hiddenIds[$parentId])) {
+                        $hiddenIds[(int) $item->ID] = true;
+                        $changed = true;
+                        continue;
+                    }
+                    $remaining[] = $item;
+                }
+                $filtered = $remaining;
+            }
         }
 
         return $filtered;
@@ -107,12 +136,18 @@ class MenuProtection
                 if ($userId === 0) {
                     return false;
                 }
+                if ($this->isAdminBypass($userId)) {
+                    return true;
+                }
                 return $this->userHasSpecificPlanAccess($userId, $rule['plan_ids']);
 
             case 'members_only':
             default:
                 if ($userId === 0) {
                     return false;
+                }
+                if ($this->isAdminBypass($userId)) {
+                    return true;
                 }
                 return $this->userHasAnyPlanAccess($userId, $rule['plan_ids']);
         }
@@ -321,24 +356,18 @@ class MenuProtection
     private function userHasAnyPlanAccess(int $userId, array $planIds): bool
     {
         $grantRepo = new \FChubMemberships\Storage\GrantRepository();
-        $grants = $grantRepo->getByUserId($userId, ['status' => Constants::STATUS_ACTIVE]);
+        $memberships = $grantRepo->getEffectivePlanMembershipsForUser($userId);
 
-        if (empty($grants)) {
+        if (empty($memberships)) {
             return false;
         }
 
-        // If no specific plan IDs are configured, any active grant qualifies
+        // If no specific plan IDs are configured, any active membership qualifies
         if (empty($planIds)) {
             return true;
         }
 
-        foreach ($grants as $grant) {
-            if ($grant['plan_id'] !== null && in_array($grant['plan_id'], $planIds, false)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->membershipsMatchPlans($memberships, $planIds);
     }
 
     /**
@@ -351,14 +380,54 @@ class MenuProtection
         }
 
         $grantRepo = new \FChubMemberships\Storage\GrantRepository();
-        $grants = $grantRepo->getByUserId($userId, ['status' => Constants::STATUS_ACTIVE]);
+        $memberships = $grantRepo->getEffectivePlanMembershipsForUser($userId);
 
-        foreach ($grants as $grant) {
-            if ($grant['plan_id'] !== null && in_array($grant['plan_id'], $planIds, false)) {
+        if (empty($memberships)) {
+            return false;
+        }
+
+        return $this->membershipsMatchPlans($memberships, $planIds);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $memberships
+     * @param array<int|string> $targetPlanIds
+     */
+    private function membershipsMatchPlans(array $memberships, array $targetPlanIds): bool
+    {
+        $targetIds = array_values(array_unique(array_filter(array_map('intval', $targetPlanIds))));
+        if ($targetIds === []) {
+            return false;
+        }
+
+        $targetLookup = array_fill_keys($targetIds, true);
+        $resolver = new \FChubMemberships\Domain\Plan\PlanRuleResolver();
+
+        foreach ($memberships as $membership) {
+            $planId = (int) ($membership['plan_id'] ?? 0);
+            if ($planId <= 0) {
+                continue;
+            }
+            if (isset($targetLookup[$planId])) {
                 return true;
+            }
+            foreach ($resolver->resolvePlanIds($planId) as $includedPlanId) {
+                if (isset($targetLookup[(int) $includedPlanId])) {
+                    return true;
+                }
             }
         }
 
         return false;
+    }
+
+    private function isAdminBypass(int $userId): bool
+    {
+        $settings = get_option('fchub_memberships_settings', []);
+        if (($settings['admin_bypass'] ?? 'yes') !== 'yes') {
+            return false;
+        }
+
+        return user_can($userId, 'manage_options');
     }
 }

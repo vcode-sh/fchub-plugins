@@ -62,6 +62,7 @@ defined('WP_UNINSTALL_PLUGIN') || exit;
 
     delete_option('fchub_memberships_feature_flags');
     delete_option('fchub_memberships_fluentcrm_reconciliation_health');
+    delete_option('fchub_memberships_schema_verified');
     delete_transient('fchub_memberships_plan_hierarchy');
 
     $administrator = get_role('administrator');

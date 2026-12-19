@@ -411,19 +411,20 @@ final class WebhookDeliveryRepository
         return $updated === 1;
     }
 
-    public function purge(string $successCutoff, string $failureCutoff): int
+    public function purge(string $successCutoff, string $failureCutoff, int $limit = 1000): int
     {
         $this->assertDate($successCutoff);
         $this->assertDate($failureCutoff);
-
-        global $wpdb;
+        $limit = max(1, $limit);
 
         $deleted = \FChubMemberships\Support\CustomTableDatabase::query(\FChubMemberships\Support\CustomTableDatabase::prepare(
             "DELETE FROM {$this->table}
              WHERE (status = 'succeeded' AND delivered_at IS NOT NULL AND delivered_at < %s)
-                OR (status = 'failed' AND updated_at < %s)",
+                OR (status = 'failed' AND updated_at < %s)
+             LIMIT %d",
             $successCutoff,
-            $failureCutoff
+            $failureCutoff,
+            $limit
         ));
         if ($deleted === false) {
             throw new \RuntimeException('Unable to purge webhook deliveries.');

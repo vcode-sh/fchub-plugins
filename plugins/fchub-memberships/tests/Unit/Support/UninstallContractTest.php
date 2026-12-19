@@ -77,6 +77,7 @@ final class UninstallContractTest extends PluginTestCase
             'fchub_memberships_db_version' => '1.9.0',
             'fchub_memberships_feature_flags' => ['provider_graph' => true],
             'fchub_memberships_fluentcrm_reconciliation_health' => ['status' => 'healthy'],
+            'fchub_memberships_schema_verified' => ['version' => '1.9.0', 'verified_at' => 1773439200],
             'unrelated_option' => 'preserve-me',
         ];
         $GLOBALS['_fchub_test_roles']['administrator'] = $this->administratorRole();
@@ -116,6 +117,7 @@ final class UninstallContractTest extends PluginTestCase
                 'fchub_memberships_db_version',
                 'fchub_memberships_feature_flags',
                 'fchub_memberships_fluentcrm_reconciliation_health',
+                'fchub_memberships_schema_verified',
             ],
             $GLOBALS['_fchub_test_deleted_options']
         );

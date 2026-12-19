@@ -26,17 +26,41 @@ final class ReportInsightsService
 
     public function expiringSoon(int $days = 7, int $limit = 10): array
     {
+        $days = max(1, min(365, $days));
+        $limit = max(1, min(100, $limit));
         $items = [];
         $grants = $this->grants->getExpiringSoon($days, $limit);
 
+        if ($grants === []) {
+            return [];
+        }
+
+        $userIds = array_values(array_unique(array_filter(array_map(
+            static fn(array $grant): int => (int) ($grant['user_id'] ?? 0),
+            $grants
+        ))));
+        if ($userIds !== [] && function_exists('cache_users')) {
+            cache_users($userIds);
+        }
+
+        $planIds = array_values(array_unique(array_filter(array_map(
+            static fn(array $grant): int => (int) ($grant['plan_id'] ?? 0),
+            $grants
+        ))));
+        $plansById = [];
+        if (count($planIds) === 1) {
+            $plan = $this->plans->find($planIds[0]);
+            if ($plan !== null) {
+                $plansById[$planIds[0]] = $plan;
+            }
+        } elseif ($planIds !== []) {
+            $plansById = $this->plans->findMany($planIds);
+        }
+
         foreach ($grants as $grant) {
             $user = get_userdata($grant['user_id']);
-            $planTitle = '';
-
-            if (!empty($grant['plan_id'])) {
-                $plan = $this->plans->find((int) $grant['plan_id']);
-                $planTitle = $plan ? $plan['title'] : '';
-            }
+            $planId = !empty($grant['plan_id']) ? (int) $grant['plan_id'] : null;
+            $planTitle = $planId !== null && isset($plansById[$planId]) ? $plansById[$planId]['title'] : '';
 
             $items[] = [
                 'id' => $grant['id'],

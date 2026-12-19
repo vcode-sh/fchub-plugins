@@ -99,6 +99,42 @@ namespace FChubMemberships\Tests\Unit\Modules {
             self::assertSame(['administrator'], $GLOBALS['_fchub_test_role_lookups']);
         }
 
+        public function test_boot_runtime_skips_schema_verification_queries_when_marker_is_fresh(): void
+        {
+            $GLOBALS['_fchub_test_options']['fchub_memberships_db_version'] = FCHUB_MEMBERSHIPS_DB_VERSION;
+            $GLOBALS['_fchub_test_options'][FluentCartRuntimeModule::SCHEMA_VERIFIED_OPTION] = [
+                'version' => FCHUB_MEMBERSHIPS_DB_VERSION,
+                'verified_at' => time(),
+            ];
+            $GLOBALS['_fchub_test_registered_integrations'] = [];
+
+            (new FluentCartRuntimeModule())->bootRuntime();
+
+            self::assertSame([], $GLOBALS['_fchub_test_queries'], 'Steady-state boot must execute zero schema verification queries.');
+            self::assertSame([], $GLOBALS['_fchub_test_dbdelta']);
+            self::assertArrayHasKey('template_redirect', $GLOBALS['_fchub_test_actions']);
+        }
+
+        public function test_boot_runtime_reverifies_schema_when_verification_marker_is_expired(): void
+        {
+            $GLOBALS['_fchub_test_options']['fchub_memberships_db_version'] = FCHUB_MEMBERSHIPS_DB_VERSION;
+            $GLOBALS['_fchub_test_options'][FluentCartRuntimeModule::SCHEMA_VERIFIED_OPTION] = [
+                'version' => FCHUB_MEMBERSHIPS_DB_VERSION,
+                'verified_at' => time() - FluentCartRuntimeModule::SCHEMA_VERIFY_TTL - 10,
+            ];
+            $GLOBALS['_fchub_test_registered_integrations'] = [];
+            $this->installVerifiedSchema();
+
+            (new FluentCartRuntimeModule())->bootRuntime();
+
+            self::assertNotEmpty($GLOBALS['_fchub_test_queries']);
+            self::assertSame([], $GLOBALS['_fchub_test_dbdelta']);
+            self::assertGreaterThan(
+                time() - 60,
+                $GLOBALS['_fchub_test_options'][FluentCartRuntimeModule::SCHEMA_VERIFIED_OPTION]['verified_at']
+            );
+        }
+
         public function test_rest_bootstrap_registers_webhook_operations_without_replacing_existing_routes(): void
         {
             (new FluentCartRuntimeModule())->registerRestRoutes();

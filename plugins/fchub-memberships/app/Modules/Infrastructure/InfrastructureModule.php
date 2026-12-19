@@ -305,16 +305,11 @@ final class InfrastructureModule implements ModuleInterface
             return false;
         }
 
-        global $wpdb;
-        foreach (['webhook_events', 'webhook_deliveries'] as $suffix) {
-            $table = \FChubMemberships\Support\CustomTableDatabase::identifier($wpdb->prefix . 'fchub_membership_' . $suffix);
-            $found = \FChubMemberships\Support\CustomTableDatabase::getVar(\FChubMemberships\Support\CustomTableDatabase::prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
-            if ($found !== $table) {
-                return false;
-            }
+        if (\FChubMemberships\Modules\Runtime\FluentCartRuntimeModule::hasFreshSchemaVerification()) {
+            return true;
         }
 
-        return Migrations::verifySchema() === [];
+        return Migrations::verifyWebhookSchema() === [];
     }
 
     public function runValidityCheck(): void

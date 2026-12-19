@@ -48,15 +48,17 @@ const isLocked = computed(() => props.item.status === 'locked')
 const itemClass = computed(() => `fchub-content-item--${props.item.status}`)
 const dotClass = computed(() => `fchub-content-item__dot--${props.item.status}`)
 
-const hasCountdown = props.item.status === 'upcoming' && props.item.available_at
-const countdown = hasCountdown ? useCountdown(props.item.available_at) : null
-const countdownLabel = computed(() => countdown ? countdown.label.value : '')
-
 const isWithinWeek = computed(() => {
   if (!props.item.available_at) return false
   const diff = new Date(props.item.available_at).getTime() - Date.now()
   return diff > 0 && diff <= 7 * 86400000
 })
+
+const countdownTarget = computed(() => (
+  isUpcoming.value && isWithinWeek.value ? props.item.available_at : null
+))
+const countdown = useCountdown(countdownTarget)
+const countdownLabel = computed(() => countdown.label.value)
 
 function formatDate(dateStr) {
   const d = new Date(dateStr)

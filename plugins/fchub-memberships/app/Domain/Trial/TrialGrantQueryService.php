@@ -40,10 +40,12 @@ final class TrialGrantQueryService
                AND trial_ends_at > %s
                AND trial_ends_at <= %s
                AND status = 'active'
+               AND (meta IS NULL OR meta NOT LIKE %s)
              ORDER BY trial_ends_at ASC
              LIMIT 100",
             $now,
-            $cutoff
+            $cutoff,
+            '%' . $this->database->esc_like('"trial_expiry_notified"') . '%'
         ), ARRAY_A) ?: [];
     }
 

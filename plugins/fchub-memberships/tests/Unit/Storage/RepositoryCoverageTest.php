@@ -237,7 +237,7 @@ final class RepositoryCoverageTest extends PluginTestCase
         self::assertSame('{"z":2}', $updates[0][1]['meta']);
         self::assertSame(['id' => 11], $updates[0][2]);
         self::assertSame([72, 73], $bulk);
-        self::assertSame(['5', '6'], $plans);
+        self::assertSame([5, 6], $plans);
         self::assertCount(1, $dripRules);
         self::assertSame(4, $count);
         self::assertCount(3, $deleted);

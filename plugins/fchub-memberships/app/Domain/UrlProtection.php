@@ -260,6 +260,11 @@ class UrlProtection
             return $this->cachedRules;
         }
 
+        if (!$this->protectionRepo->hasAnyRules()) {
+            $this->cachedRules = [];
+            return [];
+        }
+
         $rules = $this->protectionRepo->all(['resource_type' => 'url_pattern']);
         $this->cachedRules = $rules;
 

@@ -524,14 +524,10 @@
         }, []);
         var editorActions = wp.data.useDispatch('core/editor');
         var editPostActions = wp.data.useDispatch('core/edit-post');
+        var ctaError = config ? validateCta(config.cta_text, config.cta_url) : null;
 
-        if (!config || !PluginDocumentSettingPanel || !PluginSidebar) {
-            return null;
-        }
-
-        var ctaError = validateCta(config.cta_text, config.cta_url);
         useEffect(function () {
-            if (!editorActions.lockPostSaving || !editorActions.unlockPostSaving) {
+            if (!config || !editorActions.lockPostSaving || !editorActions.unlockPostSaving) {
                 return undefined;
             }
             if (ctaError) {
@@ -540,7 +536,11 @@
                 editorActions.unlockPostSaving('fchub-membership-protection');
             }
             return function () { editorActions.unlockPostSaving('fchub-membership-protection'); };
-        }, [ctaError]);
+        }, [Boolean(config), ctaError]);
+
+        if (!config || !PluginDocumentSettingPanel || !PluginSidebar) {
+            return null;
+        }
 
         function update(patch) {
             editorActions.editPost({

@@ -548,16 +548,60 @@ class MemberController
      */
     private static function membershipExportRows(array $userIds): array
     {
-        $repo = new GrantRepository();
-        $grantsByUser = [];
-        $planIds = [];
-
-        foreach ($userIds as $userId) {
-            $grants = $repo->getByUserId($userId);
-            $grantsByUser[$userId] = $grants;
-            $planIds = array_merge($planIds, array_column($grants, 'plan_id'));
+        $userIds = array_values(array_unique(array_filter(array_map('intval', $userIds))));
+        if ($userIds === []) {
+            return [];
         }
 
+        $repo = new GrantRepository();
+        $grantsByUser = array_fill_keys($userIds, []);
+        $planIdSet = [];
+
+        if (count($userIds) === 1) {
+            $grants = $repo->getByUserId($userIds[0]);
+            $grantsByUser[$userIds[0]] = $grants;
+            foreach ($grants as $grant) {
+                if (!empty($grant['plan_id'])) {
+                    $planIdSet[(int) $grant['plan_id']] = true;
+                }
+            }
+        } else {
+            global $wpdb;
+            $table = \FChubMemberships\Support\CustomTableDatabase::identifier($wpdb->prefix . 'fchub_membership_grants');
+            $placeholders = implode(',', array_fill(0, count($userIds), '%d'));
+            $rawGrants = \FChubMemberships\Support\CustomTableDatabase::getResults(\FChubMemberships\Support\CustomTableDatabase::prepare(
+                "SELECT * FROM {$table} WHERE user_id IN ({$placeholders}) ORDER BY created_at DESC",
+                ...$userIds
+            ), ARRAY_A);
+            foreach ($rawGrants ?: [] as $row) {
+                $uid = (int) ($row['user_id'] ?? 0);
+                if (!isset($grantsByUser[$uid])) {
+                    continue;
+                }
+                $row['id'] = (int) ($row['id'] ?? 0);
+                $row['user_id'] = $uid;
+                $row['plan_id'] = $row['plan_id'] !== null ? (int) $row['plan_id'] : null;
+                $row['source_id'] = (int) ($row['source_id'] ?? 0);
+                $row['feed_id'] = $row['feed_id'] !== null ? (int) $row['feed_id'] : null;
+                $row['renewal_count'] = (int) ($row['renewal_count'] ?? 0);
+                $row['source_ids'] = is_array($row['source_ids'] ?? null)
+                    ? $row['source_ids']
+                    : (json_decode((string) ($row['source_ids'] ?? '[]'), true) ?: []);
+                $row['meta'] = is_array($row['meta'] ?? null)
+                    ? $row['meta']
+                    : (json_decode((string) ($row['meta'] ?? '{}'), true) ?: []);
+                $grantsByUser[$uid][] = $row;
+                if ($row['plan_id'] !== null) {
+                    $planIdSet[$row['plan_id']] = true;
+                }
+            }
+        }
+
+        if (function_exists('cache_users')) {
+            cache_users($userIds);
+        }
+
+        $planIds = array_keys($planIdSet);
         $planTitles = array_map(
             static fn(array $plan): string => (string) $plan['title'],
             (new \FChubMemberships\Storage\PlanRepository())->findMany($planIds)

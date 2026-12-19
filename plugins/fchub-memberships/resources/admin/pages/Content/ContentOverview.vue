@@ -303,12 +303,13 @@ function toggleCategory(key) {
     filters.resource_type = ''
   } else {
     activeCategory.value = key
+    activeTab.value = 'all'
     // Set filter to the matching types
     const def = categoryDefs.find(d => d.key === key)
     if (def && def.types && def.types.length === 1) {
       filters.resource_type = def.types[0]
     } else {
-      // For multi-type categories, clear type filter and use tab grouping
+      // For multi-type categories, clear type filter and resolve multiTypes in fetchContent
       filters.resource_type = ''
     }
   }
@@ -323,7 +324,10 @@ function onTabChange() {
 
 // ─── Data Loading ───
 
+let contentFetchSeq = 0
+
 async function fetchContent() {
+  const requestId = ++contentFetchSeq
   loading.value = true
   try {
     const params = {
@@ -334,58 +338,43 @@ async function fetchContent() {
     if (filters.plan_id) params.plan_id = filters.plan_id
     if (filters.search) params.search = filters.search
 
-    // Apply category filter for multi-type categories
+    // Resolve multi-type category/tab filters server-side so pagination and totals stay accurate
+    let hasMultiTypeFilter = false
+    let multiTypes = []
     if (activeCategory.value && !filters.resource_type) {
       const def = categoryDefs.find(d => d.key === activeCategory.value)
-      if (def && def.types && def.types.length > 1) {
-        // Send first type; backend supports single type only
-        // For multi-type, we skip and rely on tab grouping
-      }
-    }
-
-    // Tab group filter
-    if (activeTab.value !== 'all' && !filters.resource_type) {
-      // Filter by group - get all types in this group
-      const groupTypes = resourceTypes.value
-        .filter(t => t.group === activeTab.value)
-        .map(t => t.key)
-      if (groupTypes.length === 1) {
-        params.resource_type = groupTypes[0]
-      }
-      // For multiple types in a group, the backend doesn't support
-      // multi-type filter, so we filter client-side below
-    }
-
-    const res = await content.list(params)
-    let data = res.data ?? []
-
-    // Client-side group filter for tabs with multiple types
-    if (activeTab.value !== 'all' && !params.resource_type) {
-      const groupTypes = resourceTypes.value
-        .filter(t => t.group === activeTab.value)
-        .map(t => t.key)
-      if (groupTypes.length > 0) {
-        data = data.filter(item => groupTypes.includes(item.resource_type))
-      }
-    }
-
-    // Client-side category filter for multi-type categories
-    if (activeCategory.value && !params.resource_type) {
-      const def = categoryDefs.find(d => d.key === activeCategory.value)
       if (def) {
-        let matchTypes = []
+        hasMultiTypeFilter = true
         if (def.types) {
-          matchTypes = def.types
+          multiTypes = def.types
         } else if (def.matchGroup) {
-          matchTypes = resourceTypes.value
+          multiTypes = resourceTypes.value
             .filter(t => t.group === def.matchGroup && !(def.excludeTypes || []).includes(t.key))
             .map(t => t.key)
         }
-        if (matchTypes.length > 0) {
-          data = data.filter(item => matchTypes.includes(item.resource_type))
-        }
       }
+    } else if (activeTab.value !== 'all' && !filters.resource_type) {
+      hasMultiTypeFilter = true
+      multiTypes = resourceTypes.value
+        .filter(t => t.group === activeTab.value)
+        .map(t => t.key)
     }
+
+    if (hasMultiTypeFilter && multiTypes.length === 0) {
+      items.value = []
+      total.value = 0
+      return
+    }
+
+    if (multiTypes.length === 1) {
+      params.resource_type = multiTypes[0]
+    } else if (multiTypes.length > 1) {
+      params.resource_types = multiTypes.join(',')
+    }
+
+    const res = await content.list(params)
+    if (requestId !== contentFetchSeq) return
+    const data = res.data ?? []
 
     items.value = data
     total.value = res.total ?? 0
@@ -396,9 +385,10 @@ async function fetchContent() {
     stats.unassignedRules = Number(summary.unassigned_rules) || 0
     stats.typeCounts = { ...(summary.type_counts ?? {}) }
   } catch (err) {
+    if (requestId !== contentFetchSeq) return
     ElMessage.error(err.message || 'Failed to load protected content')
   } finally {
-    loading.value = false
+    if (requestId === contentFetchSeq) loading.value = false
   }
 }
 
@@ -538,9 +528,9 @@ function typeTagColor(group) {
 // ─── Init ───
 
 onMounted(async () => {
+  const planOptionsPromise = loadPlanOptions()
   await loadResourceTypes()
-  fetchContent()
-  loadPlanOptions()
+  await Promise.all([fetchContent(), planOptionsPromise])
 })
 </script>
 

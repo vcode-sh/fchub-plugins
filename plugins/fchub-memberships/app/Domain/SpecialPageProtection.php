@@ -114,23 +114,27 @@ class SpecialPageProtection
      */
     public function getSpecialPageRule(string $resourceId): ?array
     {
-        // Check exact match
-        $rule = $this->ruleRepo->findByResource('special_page', $resourceId);
-        if ($rule) {
-            return $rule;
+        $rules = $this->ruleRepo->getIndexedByResourceType('special_page');
+        if ($rules === []) {
+            return null;
+        }
+
+        // Check exact match (plus legacy 'blog' alias for 'blog_page')
+        if (isset($rules[$resourceId])) {
+            return $rules[$resourceId];
+        }
+        if ($resourceId === 'blog_page' && isset($rules['blog'])) {
+            return $rules['blog'];
         }
 
         // For types with specific IDs (author:5), also check generic type (author)
         $parts = explode(':', $resourceId, 2);
-        if (count($parts) === 2) {
-            $genericRule = $this->ruleRepo->findByResource('special_page', $parts[0]);
-            if ($genericRule) {
-                return $genericRule;
-            }
+        if (count($parts) === 2 && isset($rules[$parts[0]])) {
+            return $rules[$parts[0]];
         }
 
         // Check wildcard
-        return $this->ruleRepo->findByResource('special_page', '*');
+        return $rules['*'] ?? null;
     }
 
     /**
@@ -298,23 +302,34 @@ class SpecialPageProtection
     private function userHasSpecialPageAccess(int $userId, string $resourceId, array $rule): bool
     {
         // Check plan-based access
-        $planIds = $rule['plan_ids'] ?? [];
+        $planIds = array_values(array_unique(array_filter(array_map('intval', $rule['plan_ids'] ?? []))));
 
         $grantRepo = new \FChubMemberships\Storage\GrantRepository();
-        $grants = $grantRepo->getByUserId($userId, ['status' => Constants::STATUS_ACTIVE]);
+        $memberships = $grantRepo->getEffectivePlanMembershipsForUser($userId);
 
-        if (empty($grants)) {
+        if (empty($memberships)) {
             return false;
         }
 
         // No specific plans required - any active membership grants access
-        if (empty($planIds)) {
+        if ($planIds === []) {
             return true;
         }
 
-        foreach ($grants as $grant) {
-            if ($grant['plan_id'] !== null && in_array($grant['plan_id'], $planIds, false)) {
+        $targetLookup = array_fill_keys($planIds, true);
+        $resolver = new \FChubMemberships\Domain\Plan\PlanRuleResolver();
+        foreach ($memberships as $membership) {
+            $planId = (int) ($membership['plan_id'] ?? 0);
+            if ($planId <= 0) {
+                continue;
+            }
+            if (isset($targetLookup[$planId])) {
                 return true;
+            }
+            foreach ($resolver->resolvePlanIds($planId) as $includedPlanId) {
+                if (isset($targetLookup[(int) $includedPlanId])) {
+                    return true;
+                }
             }
         }
 

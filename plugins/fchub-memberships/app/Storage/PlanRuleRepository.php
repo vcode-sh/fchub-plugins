@@ -31,6 +31,34 @@ class PlanRuleRepository
         return $row ? $this->hydrate($row) : null;
     }
 
+    /**
+     * Load plan rules keyed by ID in a single query.
+     *
+     * @param int[] $ids
+     * @return array<int, array<string, mixed>>
+     */
+    public function findMany(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if ($ids === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+        $rows = \FChubMemberships\Support\CustomTableDatabase::getResults(\FChubMemberships\Support\CustomTableDatabase::prepare(
+            "SELECT * FROM {$this->table} WHERE id IN ({$placeholders})",
+            ...$ids
+        ), ARRAY_A);
+
+        $indexed = [];
+        foreach ($rows ?: [] as $row) {
+            $hydrated = $this->hydrate($row);
+            $indexed[$hydrated['id']] = $hydrated;
+        }
+
+        return $indexed;
+    }
+
     public function getByPlanId(int $planId): array
     {
         global $wpdb;
@@ -185,7 +213,7 @@ class PlanRuleRepository
             $resourceId
         ), ARRAY_A);
 
-        return array_column($rows ?: [], 'plan_id');
+        return array_map('intval', array_column($rows ?: [], 'plan_id'));
     }
 
     public function getDripRules(int $planId): array

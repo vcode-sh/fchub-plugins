@@ -391,7 +391,11 @@ watch(activeSettingsTab, (category, previousCategory) => {
   }
 })
 watch(() => route.query.category, (category) => {
-  if (category === 'integrations') selectCategory('integrations')
+  if (category === 'integrations') {
+    selectCategory('integrations')
+  } else if (!category && activeSettingsTab.value !== 'general') {
+    selectCategory('general')
+  }
 })
 onMounted(loadSettings)
 onBeforeUnmount(() => {

@@ -1143,8 +1143,13 @@ namespace FChubMemberships\Tests\Unit\FluentCRM\Triggers {
                 $this->funnel(['plan_ids' => [7], 'milestone_days' => [365]])
             );
 
-            $GLOBALS['_fchub_test_wpdb_overrides']['get_results'] = static function (string $query): array {
-                if (!str_contains($query, '= 365')) {
+            $expected365Start = (new \FChubMemberships\Support\Clock())->now()
+                ->setTime(0, 0, 0)
+                ->modify('-365 days')
+                ->format('Y-m-d H:i:s');
+
+            $GLOBALS['_fchub_test_wpdb_overrides']['get_results'] = static function (string $query) use ($expected365Start): array {
+                if (!str_contains($query, $expected365Start)) {
                     return [];
                 }
 

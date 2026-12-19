@@ -80,27 +80,81 @@ class DripController
     public static function notifications(\WP_REST_Request $request): \WP_REST_Response
     {
         $service = new DripScheduleService();
+        $perPage = max(1, min(100, (int) ($request->get_param('per_page') ?: 20)));
         $filters = [
             'status'   => $request->get_param('status'),
             'user_id'  => $request->get_param('user_id'),
             'date'     => $request->get_param('date'),
-            'per_page' => $request->get_param('per_page') ?: 20,
-            'page'     => $request->get_param('page') ?: 1,
+            'per_page' => $perPage,
+            'page'     => max(1, (int) ($request->get_param('page') ?: 1)),
         ];
 
         $items = $service->getNotificationQueue($filters);
         $ruleRepo = new \FChubMemberships\Storage\PlanRuleRepository();
         $planRepo = new \FChubMemberships\Storage\PlanRepository();
 
+        // Batch-load users, rules, plans, and post caches to avoid N+1 queries per row
+        $userIds = array_values(array_unique(array_filter(array_map(
+            static fn(array $item): int => (int) ($item['user_id'] ?? 0),
+            $items
+        ))));
+        if ($userIds !== [] && function_exists('cache_users')) {
+            cache_users($userIds);
+        }
+
+        $ruleIds = array_values(array_unique(array_filter(array_map(
+            static fn(array $item): int => (int) ($item['plan_rule_id'] ?? 0),
+            $items
+        ))));
+        $rulesById = [];
+        if (count($ruleIds) === 1) {
+            $singleRule = $ruleRepo->find($ruleIds[0]);
+            if ($singleRule !== null) {
+                $rulesById[$ruleIds[0]] = $singleRule;
+            }
+        } elseif ($ruleIds !== []) {
+            $rulesById = $ruleRepo->findMany($ruleIds);
+        }
+
+        $planIds = array_values(array_unique(array_filter(array_map(
+            static fn(array $rule): int => (int) ($rule['plan_id'] ?? 0),
+            $rulesById
+        ))));
+        $plansById = [];
+        if (count($planIds) === 1) {
+            $singlePlan = $planRepo->find($planIds[0]);
+            if ($singlePlan !== null) {
+                $plansById[$planIds[0]] = $singlePlan;
+            }
+        } elseif ($planIds !== []) {
+            $plansById = $planRepo->findMany($planIds);
+        }
+
+        $postIdsToPrime = [];
+        foreach ($rulesById as $rule) {
+            $type = (string) ($rule['resource_type'] ?? '');
+            if (in_array($type, ['post', 'page'], true) || post_type_exists($type)) {
+                $rid = (int) ($rule['resource_id'] ?? 0);
+                if ($rid > 0) {
+                    $postIdsToPrime[$rid] = $rid;
+                }
+            }
+        }
+        if ($postIdsToPrime !== [] && function_exists('_prime_post_caches')) {
+            _prime_post_caches(array_values($postIdsToPrime), false, false);
+        }
+
         // Enrich with user email and content title
         foreach ($items as &$item) {
             $user = get_userdata($item['user_id']);
             $item['user_email'] = $user ? $user->user_email : "User #{$item['user_id']}";
 
-            $rule = $ruleRepo->find($item['plan_rule_id']);
+            $ruleId = (int) ($item['plan_rule_id'] ?? 0);
+            $rule = $rulesById[$ruleId] ?? null;
             if ($rule) {
                 $item['content_title'] = self::getResourceTitle($rule['resource_type'], $rule['resource_id']);
-                $plan = !empty($rule['plan_id']) ? $planRepo->find((int) $rule['plan_id']) : null;
+                $planId = (int) ($rule['plan_id'] ?? 0);
+                $plan = $planId > 0 ? ($plansById[$planId] ?? null) : null;
                 $item['plan_title'] = $plan ? $plan['title'] : '';
             } else {
                 $item['content_title'] = "Rule #{$item['plan_rule_id']}";
@@ -109,6 +163,7 @@ class DripController
 
             $item['scheduled_at'] = $item['notify_at'] ?? null;
         }
+        unset($item);
 
         $total = (new DripAdminQueryService())->notificationsTotal($filters);
 

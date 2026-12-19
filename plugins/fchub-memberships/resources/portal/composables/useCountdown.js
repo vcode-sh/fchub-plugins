@@ -1,30 +1,59 @@
 import { ref, computed, watch, onUnmounted, toValue, getCurrentInstance } from 'vue'
 
+// Share one 1s interval across all active countdowns instead of spawning N timers.
+const sharedNow = ref(Date.now())
+let sharedTimer = null
+let activeConsumers = 0
+
+function acquireSharedTick() {
+  activeConsumers++
+  if (sharedTimer === null) {
+    sharedNow.value = Date.now()
+    sharedTimer = setInterval(() => {
+      sharedNow.value = Date.now()
+    }, 1000)
+  }
+}
+
+function releaseSharedTick() {
+  if (activeConsumers > 0) {
+    activeConsumers--
+  }
+  if (activeConsumers === 0 && sharedTimer !== null) {
+    clearInterval(sharedTimer)
+    sharedTimer = null
+  }
+}
+
 export function useCountdown(targetDate) {
-  const now = ref(Date.now())
-  let timer = null
+  if (sharedTimer === null) {
+    sharedNow.value = Date.now()
+  }
+
+  let subscribed = false
 
   function startTimer() {
-    stopTimer()
-    timer = setInterval(() => {
-      now.value = Date.now()
-    }, 1000)
+    if (!subscribed) {
+      subscribed = true
+      acquireSharedTick()
+    }
   }
 
   function stopTimer() {
-    if (timer) {
-      clearInterval(timer)
-      timer = null
+    if (subscribed) {
+      subscribed = false
+      releaseSharedTick()
     }
   }
 
   const target = computed(() => {
     const val = toValue(targetDate)
     if (!val) return 0
-    return new Date(val).getTime()
+    const parsed = new Date(val).getTime()
+    return Number.isNaN(parsed) ? 0 : parsed
   })
 
-  const diff = computed(() => Math.max(0, target.value - now.value))
+  const diff = computed(() => Math.max(0, target.value - sharedNow.value))
   const isExpired = computed(() => diff.value <= 0)
 
   const days = computed(() => Math.floor(diff.value / 86400000))
@@ -42,8 +71,18 @@ export function useCountdown(targetDate) {
 
   watch(
     target,
-    (val) => {
-      if (val > Date.now()) {
+    () => {
+      if (sharedTimer === null) {
+        sharedNow.value = Date.now()
+      }
+    },
+    { flush: 'sync' },
+  )
+
+  watch(
+    [target, isExpired],
+    ([val, expired]) => {
+      if (val > 0 && !expired) {
         startTimer()
       } else {
         stopTimer()

@@ -84,11 +84,20 @@ class ImportService
             $mappingIndex[$m['level_name']] = $m;
         }
 
+        $customersTableExists = null;
+        if ($createCustomers && $members !== []) {
+            global $wpdb;
+            $customersTable = \FChubMemberships\Support\CustomTableDatabase::identifier($wpdb->prefix . 'fct_customers');
+            $customersTableExists = (bool) \FChubMemberships\Support\CustomTableDatabase::getVar(
+                \FChubMemberships\Support\CustomTableDatabase::prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($customersTable))
+            );
+        }
+
         foreach ($members as $member) {
             $email = $member['email'] ?? '';
 
             try {
-                $result = $this->processMember($member, $mappingIndex, $conflictMode, $createCustomers);
+                $result = $this->processMember($member, $mappingIndex, $conflictMode, $createCustomers, $customersTableExists);
                 $results[] = $result;
                 $status = $result['status'] ?? 'failed';
                 if (!isset($summary[$status])) {
@@ -116,7 +125,7 @@ class ImportService
      *
      * @return int|null Customer ID or null on failure.
      */
-    public function ensureFluentCartCustomer(array $member): ?int
+    public function ensureFluentCartCustomer(array $member, ?bool $tableVerified = null): ?int
     {
         global $wpdb;
 
@@ -127,8 +136,11 @@ class ImportService
 
         $table = \FChubMemberships\Support\CustomTableDatabase::identifier($wpdb->prefix . 'fct_customers');
 
-        // Check if table exists (FluentCart may not be active)
-        if (!\FChubMemberships\Support\CustomTableDatabase::getVar(\FChubMemberships\Support\CustomTableDatabase::prepare("SHOW TABLES LIKE %s", $table))) {
+        // Check if table exists (FluentCart may not be active); caller may pre-verify once per batch.
+        $exists = $tableVerified ?? (bool) \FChubMemberships\Support\CustomTableDatabase::getVar(
+            \FChubMemberships\Support\CustomTableDatabase::prepare("SHOW TABLES LIKE %s", $table)
+        );
+        if (!$exists) {
             return null;
         }
 
@@ -161,8 +173,13 @@ class ImportService
         return $wpdb->insert_id ? (int) $wpdb->insert_id : null;
     }
 
-    private function processMember(array $member, array $mappingIndex, string $conflictMode, bool $createCustomers): array
-    {
+    private function processMember(
+        array $member,
+        array $mappingIndex,
+        string $conflictMode,
+        bool $createCustomers,
+        ?bool $customersTableExists = null
+    ): array {
         $email = $member['email'] ?? '';
         $username = $member['username'] ?? '';
         $levelName = $member['level_name'] ?? '';
@@ -207,8 +224,8 @@ class ImportService
         $userId = $wpUser->ID;
 
         // Optionally ensure FluentCart customer
-        if ($createCustomers) {
-            $this->ensureFluentCartCustomer($member);
+        if ($createCustomers && $customersTableExists !== false) {
+            $this->ensureFluentCartCustomer($member, $customersTableExists);
         }
 
         // Check existing active or paused grants

@@ -101,6 +101,7 @@ class ChurnReport
     {
         global $wpdb;
 
+        $months = max(1, min(24, $months));
         $now = current_time('mysql');
         $cohorts = [];
 

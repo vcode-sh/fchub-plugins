@@ -564,26 +564,62 @@ class EntitlementEdgeRepository
         return array_map([$this, 'hydrate'], $rows);
     }
 
-    public function getDueActive(string $at): array
+    public function getDueActive(string $at, ?int $limit = null): array
     {
         global $wpdb;
+        $termNeedle = '%' . $wpdb->esc_like('"membership_term_ends_at"') . '%';
 
-        $rows = \FChubMemberships\Support\CustomTableDatabase::getResults(\FChubMemberships\Support\CustomTableDatabase::prepare(
-            "SELECT * FROM {$this->table}
-             WHERE lifecycle = 'active'
-               AND (
-                    (expires_at IS NOT NULL AND expires_at <= %s)
-                    OR (
-                        JSON_TYPE(JSON_EXTRACT(policy, '$.membership_term_ends_at')) = 'STRING'
-                        AND JSON_UNQUOTE(JSON_EXTRACT(policy, '$.membership_term_ends_at'))
-                            REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$'
-                        AND JSON_UNQUOTE(JSON_EXTRACT(policy, '$.membership_term_ends_at')) <= %s
-                    )
-               )
-             ORDER BY user_id ASC, plan_id ASC, id ASC",
-            $at,
-            $at
-        ), ARRAY_A);
+        // Split into two index-friendly branches:
+        // 1. Direct expires_at range scan using lifecycle_expires index.
+        // 2. Policy term-end check guarded by LIKE pre-filter to skip JSON parsing on rows without term ends.
+        if ($limit !== null) {
+            $limit = max(1, min(5000, $limit));
+            $query = \FChubMemberships\Support\CustomTableDatabase::prepare(
+                "(SELECT * FROM {$this->table}
+                  WHERE lifecycle = 'active'
+                    AND expires_at IS NOT NULL
+                    AND expires_at <= %s)
+                 UNION ALL
+                 (SELECT * FROM {$this->table}
+                  WHERE lifecycle = 'active'
+                    AND (expires_at IS NULL OR expires_at > %s)
+                    AND policy LIKE %s
+                    AND JSON_TYPE(JSON_EXTRACT(policy, '$.membership_term_ends_at')) = 'STRING'
+                    AND JSON_UNQUOTE(JSON_EXTRACT(policy, '$.membership_term_ends_at'))
+                        REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$'
+                    AND JSON_UNQUOTE(JSON_EXTRACT(policy, '$.membership_term_ends_at')) <= %s)
+                 ORDER BY user_id ASC, plan_id ASC, id ASC
+                 LIMIT %d",
+                $at,
+                $at,
+                $termNeedle,
+                $at,
+                $limit
+            );
+        } else {
+            $query = \FChubMemberships\Support\CustomTableDatabase::prepare(
+                "(SELECT * FROM {$this->table}
+                  WHERE lifecycle = 'active'
+                    AND expires_at IS NOT NULL
+                    AND expires_at <= %s)
+                 UNION ALL
+                 (SELECT * FROM {$this->table}
+                  WHERE lifecycle = 'active'
+                    AND (expires_at IS NULL OR expires_at > %s)
+                    AND policy LIKE %s
+                    AND JSON_TYPE(JSON_EXTRACT(policy, '$.membership_term_ends_at')) = 'STRING'
+                    AND JSON_UNQUOTE(JSON_EXTRACT(policy, '$.membership_term_ends_at'))
+                        REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$'
+                    AND JSON_UNQUOTE(JSON_EXTRACT(policy, '$.membership_term_ends_at')) <= %s)
+                 ORDER BY user_id ASC, plan_id ASC, id ASC",
+                $at,
+                $at,
+                $termNeedle,
+                $at
+            );
+        }
+
+        $rows = \FChubMemberships\Support\CustomTableDatabase::getResults($query, ARRAY_A);
         if (!is_array($rows) || $this->databaseHasError()) {
             throw new \RuntimeException('Unable to read due entitlement edges.');
         }

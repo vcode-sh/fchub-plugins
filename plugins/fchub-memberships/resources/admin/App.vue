@@ -76,7 +76,7 @@
       </div>
     </nav>
     <div class="fchub-content-area" :class="{ 'is-wide': route.meta.wide }">
-      <router-view :key="route.fullPath" />
+      <router-view :key="route.path" />
     </div>
   </div>
 </template>
@@ -132,8 +132,10 @@ function updateAdminBarOffset() {
   layoutFrame = window.requestAnimationFrame(() => {
     layoutFrame = undefined
     const nextOffset = getVisibleAdminBarOffset()
-    if (nextOffset !== adminBarOffset.value) adminBarOffset.value = nextOffset
-    syncGlobalAdminBarOffset(adminBarOffset.value)
+    if (nextOffset !== adminBarOffset.value) {
+      adminBarOffset.value = nextOffset
+      syncGlobalAdminBarOffset(nextOffset)
+    }
   })
 }
 

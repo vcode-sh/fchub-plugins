@@ -67,6 +67,12 @@ class PlanRuleResolver
      */
     public function resolveUniqueRules(int $planId): array
     {
+        $cacheKey = $this->cacheKey('unique_rules:' . $planId);
+        $cached = wp_cache_get($cacheKey, self::CACHE_GROUP);
+        if ($cached !== false) {
+            return $cached;
+        }
+
         $allRules = $this->resolveRules($planId);
 
         $uniqueRules = [];
@@ -85,7 +91,9 @@ class PlanRuleResolver
             }
         }
 
-        return array_values($uniqueRules);
+        $resolved = array_values($uniqueRules);
+        wp_cache_set($cacheKey, $resolved, self::CACHE_GROUP, 300);
+        return $resolved;
     }
 
     /**
@@ -141,27 +149,35 @@ class PlanRuleResolver
             return $cached;
         }
 
-        $directPlanIds = $this->ruleRepo->findPlansWithResource($provider, $resourceType, $resourceId);
+        $directPlanIds = array_values(array_unique(array_map(
+            'intval',
+            $this->ruleRepo->findPlansWithResource($provider, $resourceType, $resourceId)
+        )));
+        if ($directPlanIds === []) {
+            wp_cache_set($sharedKey, [], self::CACHE_GROUP, 300);
+            return [];
+        }
 
         // Also find plans that include these plans via hierarchy
         $allPlanIds = $directPlanIds;
+        $directLookup = array_fill_keys($directPlanIds, true);
         $allPlans = $this->planRepo->getActivePlans();
 
         foreach ($allPlans as $plan) {
-            if (in_array($plan['id'], $allPlanIds, true)) {
+            $candidateId = (int) $plan['id'];
+            if (isset($directLookup[$candidateId])) {
                 continue;
             }
 
-            $resolvedIds = $this->resolvePlanIds($plan['id']);
-            foreach ($directPlanIds as $directId) {
-                if (in_array($directId, $resolvedIds, true)) {
-                    $allPlanIds[] = $plan['id'];
+            foreach ($this->resolvePlanIds($candidateId) as $resolvedId) {
+                if (isset($directLookup[(int) $resolvedId])) {
+                    $allPlanIds[] = $candidateId;
                     break;
                 }
             }
         }
 
-        $allPlanIds = array_values(array_unique(array_map('intval', $allPlanIds)));
+        $allPlanIds = array_values(array_unique($allPlanIds));
         wp_cache_set($sharedKey, $allPlanIds, self::CACHE_GROUP, 300);
         return $allPlanIds;
     }
@@ -213,34 +229,48 @@ class PlanRuleResolver
             return $result;
         }
 
-        $rulesByPlan = [];
+        $rulesByPlanAndKey = [];
+        $planIdsWithRules = [];
         foreach ($allRules as $rule) {
-            $rulesByPlan[(int) $rule['plan_id']][] = $rule;
+            $planId = (int) $rule['plan_id'];
+            $planIdsWithRules[$planId] = true;
+            $ruleKey = (string) $rule['provider'] . "\0" . (string) $rule['resource_type'] . "\0" . (string) $rule['resource_id'];
+            $rulesByPlanAndKey[$planId][$ruleKey][] = $rule;
         }
         $planMap = [];
         foreach ($plans as $plan) {
             $planMap[(int) $plan['id']] = $plan;
         }
 
+        $resourceLookups = [];
+        foreach ($resources as $resourceKey => $resource) {
+            $prefix = (string) $resource['provider'] . "\0" . (string) $resource['resource_type'] . "\0";
+            $exactKey = $prefix . (string) $resource['resource_id'];
+            $wildcardKey = $prefix . '*';
+            $resourceLookups[$resourceKey] = $exactKey === $wildcardKey
+                ? [$exactKey]
+                : [$exactKey, $wildcardKey];
+        }
+
         $candidateIds = array_values(array_unique(array_merge(
             array_map(static fn(array $plan): int => (int) $plan['id'], $plans),
-            array_map('intval', array_keys($rulesByPlan))
+            array_keys($planIdsWithRules)
         )));
         foreach ($candidateIds as $candidateId) {
             $resolvedPlanIds = [];
             $this->collectPlanIdsFromMap($candidateId, $planMap, $resolvedPlanIds, 0);
-            foreach ($resources as $resourceKey => $resource) {
+            foreach ($resourceLookups as $resourceKey => $lookupKeys) {
                 $winner = null;
                 foreach ($resolvedPlanIds as $resolvedPlanId) {
-                    foreach ($rulesByPlan[$resolvedPlanId] ?? [] as $rule) {
-                        if ((string) $rule['provider'] !== (string) $resource['provider']
-                            || (string) $rule['resource_type'] !== (string) $resource['resource_type']
-                            || !in_array((string) $rule['resource_id'], [(string) $resource['resource_id'], '*'], true)
-                        ) {
-                            continue;
-                        }
-                        if ($winner === null || $this->isMorePermissive($rule, $winner)) {
-                            $winner = $rule;
+                    $indexedRules = $rulesByPlanAndKey[$resolvedPlanId] ?? null;
+                    if ($indexedRules === null) {
+                        continue;
+                    }
+                    foreach ($lookupKeys as $lookupKey) {
+                        foreach ($indexedRules[$lookupKey] ?? [] as $rule) {
+                            if ($winner === null || $this->isMorePermissive($rule, $winner)) {
+                                $winner = $rule;
+                            }
                         }
                     }
                 }
@@ -265,6 +295,13 @@ class PlanRuleResolver
 
     public static function invalidateSharedCache(): void
     {
+        if (function_exists('wp_cache_incr')) {
+            $next = wp_cache_incr(self::CACHE_GENERATION_KEY, 1, self::CACHE_GROUP);
+            if ($next !== false) {
+                return;
+            }
+        }
+
         $generation = (int) wp_cache_get(self::CACHE_GENERATION_KEY, self::CACHE_GROUP);
         wp_cache_set(self::CACHE_GENERATION_KEY, max(1, $generation + 1), self::CACHE_GROUP);
     }

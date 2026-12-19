@@ -20,7 +20,12 @@ class ProtectionRuleRepository
     /** @var array<string, array<string, mixed>|null> */
     private static array $byResource = [];
 
+    /** @var array<string, array<string, array<string, mixed>>> */
+    private static array $byResourceType = [];
+
     private static ?object $cacheContext = null;
+
+    private static ?string $cachePrefix = null;
 
     public function __construct()
     {
@@ -60,6 +65,11 @@ class ProtectionRuleRepository
         if (array_key_exists($cacheKey, self::$byResource)) {
             return self::$byResource[$cacheKey];
         }
+        if (array_key_exists($resourceType, self::$byResourceType)) {
+            $rule = self::$byResourceType[$resourceType][$resourceId] ?? null;
+            self::$byResource[$cacheKey] = $rule;
+            return $rule;
+        }
 
         global $wpdb;
         $row = \FChubMemberships\Support\CustomTableDatabase::getRow(\FChubMemberships\Support\CustomTableDatabase::prepare(
@@ -80,6 +90,43 @@ class ProtectionRuleRepository
         return $rule;
     }
 
+    /**
+     * Load all protection rules for a resource type indexed by resource_id in a single query.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function getIndexedByResourceType(string $resourceType): array
+    {
+        $this->ensureCacheContext();
+        if (array_key_exists($resourceType, self::$byResourceType)) {
+            return self::$byResourceType[$resourceType];
+        }
+
+        if (!$this->hasAnyRules()) {
+            self::$byResourceType[$resourceType] = [];
+            return [];
+        }
+
+        global $wpdb;
+        $rows = \FChubMemberships\Support\CustomTableDatabase::getResults(\FChubMemberships\Support\CustomTableDatabase::prepare(
+            "SELECT * FROM {$this->table} WHERE resource_type = %s ORDER BY id ASC",
+            $resourceType
+        ), ARRAY_A);
+        if (!empty($wpdb->last_error)) {
+            throw new \RuntimeException('Unable to read protection rules.');
+        }
+
+        $indexed = [];
+        foreach ($this->hydrateMany($rows ?: []) as $rule) {
+            if (!isset($indexed[$rule['resource_id']])) {
+                $indexed[$rule['resource_id']] = $rule;
+            }
+        }
+
+        self::$byResourceType[$resourceType] = $indexed;
+        return $indexed;
+    }
+
     public function all(array $filters = []): array
     {
         global $wpdb;
@@ -90,6 +137,13 @@ class ProtectionRuleRepository
         if (!empty($filters['resource_type'])) {
             $where[] = 'resource_type = %s';
             $params[] = $filters['resource_type'];
+        } elseif (!empty($filters['resource_types']) && is_array($filters['resource_types'])) {
+            $resourceTypes = array_values(array_unique(array_filter(array_map('strval', $filters['resource_types']))));
+            if ($resourceTypes !== []) {
+                $placeholders = implode(',', array_fill(0, count($resourceTypes), '%s'));
+                $where[] = "resource_type IN ({$placeholders})";
+                array_push($params, ...$resourceTypes);
+            }
         }
 
         if (!empty($filters['protection_mode'])) {
@@ -144,6 +198,13 @@ class ProtectionRuleRepository
         if (!empty($filters['resource_type'])) {
             $where[] = 'resource_type = %s';
             $params[] = $filters['resource_type'];
+        } elseif (!empty($filters['resource_types']) && is_array($filters['resource_types'])) {
+            $resourceTypes = array_values(array_unique(array_filter(array_map('strval', $filters['resource_types']))));
+            if ($resourceTypes !== []) {
+                $placeholders = implode(',', array_fill(0, count($resourceTypes), '%s'));
+                $where[] = "resource_type IN ({$placeholders})";
+                array_push($params, ...$resourceTypes);
+            }
         }
 
         if (!empty($filters['protection_mode'])) {
@@ -425,7 +486,7 @@ class ProtectionRuleRepository
         }
 
         // Resolve taxonomy relationships first, then filter the resulting IDs by post type and status.
-        $candidateIds = [];
+        $candidateMap = [];
         foreach ($inheritedTerms as $termInfo) {
             $termObjectIds = get_objects_in_term(
                 $termInfo['term_id'],
@@ -435,10 +496,15 @@ class ProtectionRuleRepository
                 continue;
             }
 
-            $candidateIds = array_merge($candidateIds, array_map('intval', $termObjectIds));
+            foreach ($termObjectIds as $termObjectId) {
+                $id = (int) $termObjectId;
+                if ($id > 0) {
+                    $candidateMap[$id] = true;
+                }
+            }
         }
 
-        $candidateIds = array_values(array_unique(array_filter($candidateIds)));
+        $candidateIds = array_keys($candidateMap);
         if ($candidateIds === []) {
             return [];
         }
@@ -458,7 +524,9 @@ class ProtectionRuleRepository
     {
         self::$byId = [];
         self::$byResource = [];
+        self::$byResourceType = [];
         self::$cacheContext = null;
+        self::$cachePrefix = null;
         wp_cache_delete(self::ANY_RULE_CACHE_KEY, self::CACHE_GROUP);
     }
 
@@ -466,6 +534,7 @@ class ProtectionRuleRepository
     {
         self::clearCache();
         AccessEvaluator::clearCache();
+        \FChubMemberships\Domain\UrlProtection::clearCache();
     }
 
     /** @param array<int, array<string, mixed>> $rows */
@@ -491,13 +560,16 @@ class ProtectionRuleRepository
     private function ensureCacheContext(): void
     {
         global $wpdb;
-        if (self::$cacheContext === $wpdb) {
+        $prefix = (string) ($wpdb->prefix ?? '');
+        if (self::$cacheContext === $wpdb && self::$cachePrefix === $prefix) {
             return;
         }
 
         self::$byId = [];
         self::$byResource = [];
+        self::$byResourceType = [];
         self::$cacheContext = $wpdb;
+        self::$cachePrefix = $prefix;
     }
 
     /**

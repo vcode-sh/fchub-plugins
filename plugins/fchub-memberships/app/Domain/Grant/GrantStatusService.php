@@ -59,10 +59,40 @@ final class GrantStatusService
 
         StatusTransitionValidator::assertTransition($grant['status'], $targetStatus);
 
-        foreach ($this->membershipRows($grant, $targetStatus) as $row) {
+        $rows = $this->membershipRows($grant, $targetStatus);
+        $transitioned = [];
+        $lastResult = null;
+        foreach ($rows as $row) {
             $result = $transition($row);
             if (empty($result['success'])) {
+                if ($transitioned !== []) {
+                    \FChubMemberships\Domain\AccessEvaluator::clearUserCache((int) $grant['user_id']);
+                    if ($targetStatus === 'active') {
+                        $dripRepo = new DripScheduleRepository();
+                        foreach ($transitioned as $resumedRow) {
+                            $dripRepo->releaseDeferredForGrant((int) $resumedRow['id']);
+                        }
+                    }
+                }
                 return $result;
+            }
+            $transitioned[] = $row;
+            $lastResult = $result;
+        }
+
+        if ($transitioned !== []) {
+            $anchor = $transitioned[0];
+            if ($targetStatus === 'paused') {
+                $reason = (string) ($lastResult['reason'] ?? '');
+                do_action('fchub_memberships/grant_paused', $anchor, $reason);
+                $this->notifications->sendPaused($anchor);
+            } elseif ($targetStatus === 'active') {
+                $dripRepo = new DripScheduleRepository();
+                foreach ($transitioned as $resumedRow) {
+                    $dripRepo->releaseDeferredForGrant((int) $resumedRow['id']);
+                }
+                do_action('fchub_memberships/grant_resumed', $anchor);
+                $this->notifications->sendResumed($anchor);
             }
         }
 
@@ -133,10 +163,8 @@ final class GrantStatusService
         }
 
         AuditLogger::logGrantChange($grantId, 'paused', $grant, ['status' => 'paused'], $reason);
-        do_action('fchub_memberships/grant_paused', $grant, $reason);
-        $this->notifications->sendPaused($grant);
 
-        return ['success' => true, 'grant_id' => $grantId];
+        return ['success' => true, 'grant_id' => $grantId, 'reason' => $reason];
     }
 
     /**
@@ -173,8 +201,6 @@ final class GrantStatusService
         }
 
         AuditLogger::logGrantChange($grantId, 'resumed', $grant, ['status' => 'active']);
-        do_action('fchub_memberships/grant_resumed', $grant);
-        $this->notifications->sendResumed($grant);
 
         return ['success' => true, 'grant_id' => $grantId];
     }

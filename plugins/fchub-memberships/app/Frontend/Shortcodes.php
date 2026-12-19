@@ -60,24 +60,29 @@ class Shortcodes
         }
 
         $userId = get_current_user_id();
-        $resourceType = $atts['resource_type'];
-        $resourceId = $atts['resource_id'];
+        $explicitResourceType = trim((string) $atts['resource_type']);
+        $explicitResourceId = trim((string) $atts['resource_id']);
+        $planSlugs = array_values(array_filter(array_map('trim', explode(',', (string) $atts['plan']))));
 
-        // Default to current post if no resource specified
-        if (empty($resourceType) || empty($resourceId)) {
-            $post = get_post();
-            if ($post) {
-                $resourceType = $post->post_type;
-                $resourceId = (string) $post->ID;
-            }
+        // Admin bypass matches AccessEvaluator behavior
+        $settings = get_option('fchub_memberships_settings', []);
+        if (($settings['admin_bypass'] ?? 'yes') === 'yes' && user_can($userId, 'manage_options')) {
+            return do_shortcode($content ?? '');
         }
 
-        // Check plan-based restriction
-        $planSlugs = array_filter(array_map('trim', explode(',', $atts['plan'])));
-
         if (!empty($planSlugs)) {
-            $result = self::checkPlanAccess($userId, $planSlugs, $resourceType, $resourceId);
+            // Only filter by resource when explicitly specified; otherwise plan membership alone grants access
+            $result = self::checkPlanAccess($userId, $planSlugs, $explicitResourceType, $explicitResourceId);
         } else {
+            $resourceType = $explicitResourceType;
+            $resourceId = $explicitResourceId;
+            if ($resourceType === '' || $resourceId === '') {
+                $post = get_post();
+                if ($post) {
+                    $resourceType = $post->post_type;
+                    $resourceId = (string) $post->ID;
+                }
+            }
             $result = self::checkResourceAccess($userId, $resourceType, $resourceId);
         }
 
@@ -118,9 +123,11 @@ class Shortcodes
         }
 
         $userId = get_current_user_id();
-        $data = AccountPage::getAccessData($userId);
+        $plans = $atts['display'] === 'full'
+            ? (AccountPage::getAccessData($userId)['plans'] ?? [])
+            : self::getCompactActivePlans($userId);
 
-        if (empty($data['plans'])) {
+        if (empty($plans)) {
             return '<div class="fchub-membership-status fchub-membership-status--empty">'
                 . '<p>' . esc_html__('You do not have any active memberships.', 'fchub-memberships') . '</p>'
                 . '</div>';
@@ -128,7 +135,7 @@ class Shortcodes
 
         $html = '<div class="fchub-membership-status fchub-membership-status--' . esc_attr($atts['display']) . '">';
 
-        foreach ($data['plans'] as $plan) {
+        foreach ($plans as $plan) {
             $html .= '<div class="fchub-plan-item">';
             $html .= '<span class="fchub-plan-badge">' . esc_html($plan['title']) . '</span>';
 
@@ -221,27 +228,76 @@ class Shortcodes
     }
 
     /**
-     * Check whether the user has access via specific plan slugs.
+     * Lightweight active plan list for display="compact" without loading full portal/drip/order payloads.
+     *
+     * @return list<array{id: int, title: string, slug: string}>
+     */
+    private static function getCompactActivePlans(int $userId): array
+    {
+        $grantRepo = new GrantRepository();
+        $memberships = $grantRepo->getEffectivePlanMembershipsForUser($userId);
+        if ($memberships === []) {
+            return [];
+        }
+
+        $planIds = array_values(array_unique(array_filter(array_map(
+            static fn(array $membership): int => (int) ($membership['plan_id'] ?? 0),
+            $memberships
+        ))));
+        if ($planIds === []) {
+            return [];
+        }
+
+        $planRepo = new PlanRepository();
+        $plans = [];
+        foreach ($planRepo->findMany($planIds) as $plan) {
+            $plans[] = [
+                'id' => (int) $plan['id'],
+                'title' => (string) $plan['title'],
+                'slug' => (string) ($plan['slug'] ?? ''),
+            ];
+        }
+
+        return $plans;
+    }
+
+    /**
+     * Check whether the user has access via specific plan slugs (including parent plans via hierarchy).
      */
     private static function checkPlanAccess(int $userId, array $planSlugs, string $resourceType, string $resourceId): array
     {
         $planRepo = new PlanRepository();
         $grantRepo = new GrantRepository();
+        $ruleResolver = new \FChubMemberships\Domain\Plan\PlanRuleResolver($planRepo);
         $now = current_time('mysql');
         $dripLocked = null;
 
+        $targetPlanIds = [];
         foreach ($planSlugs as $slug) {
             $plan = $planRepo->findBySlug($slug);
-            if (!$plan || $plan['status'] !== 'active') {
-                continue;
+            if ($plan && $plan['status'] === 'active') {
+                $targetPlanIds[] = (int) $plan['id'];
             }
+        }
 
-            $grants = self::effectivePlanMemberships($grantRepo, $userId, (int) $plan['id']);
+        if ($targetPlanIds === []) {
+            return ['status' => 'denied'];
+        }
+
+        // Any active plan that includes one of the target plans also satisfies the plan requirement
+        $eligiblePlanIds = $ruleResolver->findPlansIncluding($targetPlanIds);
+
+        foreach ($eligiblePlanIds as $eligiblePlanId) {
+            $grants = self::effectivePlanMemberships($grantRepo, $userId, (int) $eligiblePlanId);
 
             foreach ($grants as $grant) {
-                // If checking a specific resource, match it
-                if (!empty($resourceType) && !empty($resourceId)) {
-                    if ($grant['resource_type'] !== $resourceType || $grant['resource_id'] !== $resourceId) {
+                // If checking a specific resource, match it (or wildcard)
+                if ($resourceType !== '' && $resourceId !== '') {
+                    $grantType = (string) ($grant['resource_type'] ?? '');
+                    $grantResourceId = (string) ($grant['resource_id'] ?? '');
+                    if ($grantType !== $resourceType
+                        || ($grantResourceId !== $resourceId && $grantResourceId !== '*')
+                    ) {
                         continue;
                     }
                 }
@@ -287,21 +343,16 @@ class Shortcodes
             return ['status' => 'denied'];
         }
 
-        $grantRepo = new GrantRepository();
-        $now = current_time('mysql');
-
-        // Check for a direct active grant
-        $grant = $grantRepo->getActiveGrant($userId, 'wordpress_core', $resourceType, $resourceId);
-
-        if ($grant) {
-            // Check drip
-            if (!empty($grant['drip_available_at']) && $grant['drip_available_at'] > $now) {
-                return [
-                    'status'           => 'drip_locked',
-                    'drip_available_at' => $grant['drip_available_at'],
-                ];
-            }
+        $result = (new AccessEvaluator())->evaluate($userId, 'wordpress_core', $resourceType, $resourceId);
+        if ($result['allowed']) {
             return ['status' => 'granted'];
+        }
+
+        if (!empty($result['drip_locked']) && !empty($result['drip_available_at'])) {
+            return [
+                'status'           => 'drip_locked',
+                'drip_available_at' => $result['drip_available_at'],
+            ];
         }
 
         return ['status' => 'denied'];

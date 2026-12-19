@@ -17,6 +17,8 @@ class GrantRepository
 
     private static ?object $cacheContext = null;
 
+    private static ?string $cachePrefix = null;
+
     public function __construct(?Clock $clock = null)
     {
         $this->initGrantTable($clock);
@@ -631,12 +633,14 @@ class GrantRepository
     private function ensureCacheContext(): void
     {
         global $wpdb;
-        if (self::$cacheContext === $wpdb) {
+        $prefix = (string) ($wpdb->prefix ?? '');
+        if (self::$cacheContext === $wpdb && self::$cachePrefix === $prefix) {
             return;
         }
 
         self::$requestCache = [];
         self::$cacheContext = $wpdb;
+        self::$cachePrefix = $prefix;
     }
 
     /**
@@ -653,21 +657,24 @@ class GrantRepository
 
         global $wpdb;
 
-        // Fall back to JSON source_ids search
+        // Fall back to direct source_id or JSON source_ids search (matches both [123] and ["123"])
         $rows = \FChubMemberships\Support\CustomTableDatabase::getResults(\FChubMemberships\Support\CustomTableDatabase::prepare(
             "SELECT * FROM {$this->table}
              WHERE source_type = %s
                AND (source_id = %d OR source_ids LIKE %s)",
             $sourceType,
             $sourceId,
-            '%' . $wpdb->esc_like('"' . $sourceId . '"') . '%'
+            '%' . $wpdb->esc_like((string) $sourceId) . '%'
         ), ARRAY_A);
 
-        // Filter in PHP for exact JSON match
-        return array_map([$this, 'hydrate'], array_filter($rows ?: [], function ($row) use ($sourceId) {
+        // Filter in PHP for exact source_id or JSON array match
+        return array_values(array_map([$this, 'hydrate'], array_filter($rows ?: [], function ($row) use ($sourceId) {
+            if ((int) ($row['source_id'] ?? 0) === $sourceId) {
+                return true;
+            }
             $sourceIds = json_decode($row['source_ids'] ?? '[]', true) ?: [];
             return in_array($sourceId, $sourceIds, false);
-        }));
+        })));
     }
 
     /**
@@ -675,16 +682,21 @@ class GrantRepository
      */
     public function getBySourceIdFromJunction(int $sourceId, string $sourceType = 'order'): array
     {
+        $this->ensureCacheContext();
         global $wpdb;
         $sourcesTable = \FChubMemberships\Support\CustomTableDatabase::identifier($wpdb->prefix . 'fchub_membership_grant_sources');
 
-        // Check if junction table exists
-        if (!\FChubMemberships\Support\CustomTableDatabase::getVar(
-            \FChubMemberships\Support\CustomTableDatabase::prepare(
-                'SHOW TABLES LIKE %s',
-                $sourcesTable,
-            ),
-        )) {
+        // Cache table existence per request / $wpdb context instead of running SHOW TABLES LIKE on every call
+        $tableCacheKey = '__table_exists:' . $sourcesTable;
+        if (!array_key_exists($tableCacheKey, self::$requestCache)) {
+            self::$requestCache[$tableCacheKey] = (bool) \FChubMemberships\Support\CustomTableDatabase::getVar(
+                \FChubMemberships\Support\CustomTableDatabase::prepare(
+                    'SHOW TABLES LIKE %s',
+                    $wpdb->esc_like($sourcesTable),
+                ),
+            );
+        }
+        if (!self::$requestCache[$tableCacheKey]) {
             return [];
         }
 
@@ -969,12 +981,12 @@ class GrantRepository
         }
 
         $planRepo = new PlanRepository();
+        $plans = count($planIds) === 1
+            ? array_filter([$planRepo->find((int) reset($planIds))])
+            : $planRepo->findMany($planIds);
         $maxLevel = 0;
-        foreach ($planIds as $planId) {
-            $plan = $planRepo->find($planId);
-            if ($plan) {
-                $maxLevel = max($maxLevel, (int) ($plan['level'] ?? 0));
-            }
+        foreach ($plans as $plan) {
+            $maxLevel = max($maxLevel, (int) ($plan['level'] ?? 0));
         }
 
         return $maxLevel;

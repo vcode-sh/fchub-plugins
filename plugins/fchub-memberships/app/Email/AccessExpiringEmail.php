@@ -88,10 +88,12 @@ class AccessExpiringEmail
                AND g.expires_at IS NOT NULL
                AND g.expires_at > %s
                AND g.expires_at <= %s
+               AND (g.meta IS NULL OR g.meta NOT LIKE %s)
              ORDER BY g.expires_at ASC
              LIMIT 100",
             $now,
-            $cutoff
+            $cutoff,
+            '%' . $wpdb->esc_like('"expiry_notified"') . '%'
         ));
 
         if (empty($grants)) {
@@ -100,6 +102,8 @@ class AccessExpiringEmail
 
         $emailEnabled = $this->isEnabled();
         $plansTable = \FChubMemberships\Support\CustomTableDatabase::identifier($wpdb->prefix . 'fchub_membership_plans');
+        $planCache = [];
+        $resourcesCache = [];
 
         foreach ($grants as $grant) {
             // Check if already notified
@@ -108,10 +112,14 @@ class AccessExpiringEmail
                 continue;
             }
 
-            $plan = \FChubMemberships\Support\CustomTableDatabase::getRow(\FChubMemberships\Support\CustomTableDatabase::prepare(
-                "SELECT title, slug FROM {$plansTable} WHERE id = %d",
-                (int) $grant->plan_id
-            ));
+            $planId = (int) $grant->plan_id;
+            if (!array_key_exists($planId, $planCache)) {
+                $planCache[$planId] = \FChubMemberships\Support\CustomTableDatabase::getRow(\FChubMemberships\Support\CustomTableDatabase::prepare(
+                    "SELECT title, slug FROM {$plansTable} WHERE id = %d",
+                    $planId
+                ));
+            }
+            $plan = $planCache[$planId];
 
             $planTitle = $plan ? $plan->title : __('Membership', 'fchub-memberships');
 
@@ -124,7 +132,7 @@ class AccessExpiringEmail
             $grantArray = [
                 'id'         => (int) $grant->id,
                 'user_id'    => (int) $grant->user_id,
-                'plan_id'    => (int) $grant->plan_id,
+                'plan_id'    => $planId,
                 'expires_at' => $grant->expires_at,
                 'meta'       => $meta,
             ];
@@ -132,7 +140,10 @@ class AccessExpiringEmail
 
             // Send email notification if enabled
             if ($emailEnabled) {
-                $resources = $this->getGrantResources((int) $grant->plan_id);
+                if (!array_key_exists($planId, $resourcesCache)) {
+                    $resourcesCache[$planId] = $this->getGrantResources($planId);
+                }
+                $resources = $resourcesCache[$planId];
                 $renewalUrl = $this->getRenewalUrl($plan);
 
                 $this->send((int) $grant->user_id, [

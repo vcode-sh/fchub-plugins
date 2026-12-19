@@ -143,6 +143,11 @@ class FluentCrmSync
             return;
         }
 
+        $settings = SettingsController::getSettings();
+        if (($settings['fluentcrm_enabled'] ?? 'no') !== 'yes') {
+            return;
+        }
+
         if (!self::hasRequiredCapabilities(
             'lifecycle',
             $functionExists,
@@ -150,11 +155,6 @@ class FluentCrmSync
             $methodExists,
             $apiResolver
         )) {
-            return;
-        }
-
-        $settings = SettingsController::getSettings();
-        if (($settings['fluentcrm_enabled'] ?? 'no') !== 'yes') {
             return;
         }
 

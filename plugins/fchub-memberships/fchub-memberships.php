@@ -56,7 +56,13 @@ spl_autoload_register(function ($class) {
  * Plugin activation: create database tables and register cron jobs.
  */
 register_activation_hook(__FILE__, function () {
-    FChubMemberships\Support\Migrations::run();
+    $result = FChubMemberships\Support\Migrations::run();
+    if (!empty($result['success'])) {
+        update_option('fchub_memberships_db_version', FCHUB_MEMBERSHIPS_DB_VERSION);
+        FChubMemberships\Modules\Runtime\FluentCartRuntimeModule::markSchemaVerified();
+    } else {
+        delete_option(FChubMemberships\Modules\Runtime\FluentCartRuntimeModule::SCHEMA_VERIFIED_OPTION);
+    }
     FChubMemberships\Modules\Infrastructure\InfrastructureModule::scheduleRecurringEvents();
 });
 

@@ -307,7 +307,9 @@ class PlanService
             $processed++;
         }
 
-        $this->invalidateHierarchyCache();
+        if ($processed > 0) {
+            $this->invalidateHierarchyCache();
+        }
         return $processed;
     }
 

@@ -57,17 +57,25 @@ class DripScheduleRepository
      */
     public function getPendingNotifications(int $limit = 50): array
     {
-        global $wpdb;
+        $limit = max(1, $limit);
         $now = $this->clock->storage($this->clock->now());
 
         $rows = \FChubMemberships\Support\CustomTableDatabase::getResults(\FChubMemberships\Support\CustomTableDatabase::prepare(
-            "SELECT * FROM {$this->table}
-             WHERE (status = 'pending' AND notify_at <= %s)
-                OR (status = 'failed' AND retry_count < 3 AND next_retry_at IS NOT NULL AND next_retry_at <= %s)
+            "(SELECT * FROM {$this->table}
+              WHERE status = 'pending' AND notify_at <= %s
+              ORDER BY notify_at ASC
+              LIMIT %d)
+             UNION ALL
+             (SELECT * FROM {$this->table}
+              WHERE status = 'failed' AND retry_count < 3 AND next_retry_at IS NOT NULL AND next_retry_at <= %s
+              ORDER BY notify_at ASC
+              LIMIT %d)
              ORDER BY notify_at ASC
              LIMIT %d",
             $now,
+            $limit,
             $now,
+            $limit,
             $limit
         ), ARRAY_A);
 

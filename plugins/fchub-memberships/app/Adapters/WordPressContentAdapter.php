@@ -98,12 +98,14 @@ class WordPressContentAdapter implements AccessAdapterInterface, BatchResourceLa
             $labels = array_fill_keys($resourceIds, '');
             $taxonomy = $this->resolveTaxonomy($resourceType);
             $termIds = array_values(array_filter(array_map('intval', $resourceIds)));
-            $terms = get_terms([
-                'taxonomy' => $taxonomy,
-                'hide_empty' => false,
-                'include' => $termIds,
-                'number' => count($termIds),
-            ]);
+            $terms = $termIds !== []
+                ? get_terms([
+                    'taxonomy' => $taxonomy,
+                    'hide_empty' => false,
+                    'include' => $termIds,
+                    'number' => count($termIds),
+                ])
+                : [];
             if (is_wp_error($terms)) {
                 throw new \RuntimeException('Taxonomy resource labels could not be loaded.');
             }
@@ -125,13 +127,15 @@ class WordPressContentAdapter implements AccessAdapterInterface, BatchResourceLa
 
         $labels = array_fill_keys($resourceIds, '');
         $postIds = array_values(array_filter(array_map('intval', $resourceIds)));
-        $posts = get_posts([
-            'post_type' => $this->resolvePostType($resourceType),
-            'post_status' => 'any',
-            'posts_per_page' => -1,
-            'post__in' => $postIds,
-            'orderby' => 'post__in',
-        ]);
+        $posts = $postIds !== []
+            ? get_posts([
+                'post_type' => $this->resolvePostType($resourceType),
+                'post_status' => 'any',
+                'posts_per_page' => -1,
+                'post__in' => $postIds,
+                'orderby' => 'post__in',
+            ])
+            : [];
         foreach ($posts as $post) {
             $id = (string) $post->ID;
             if (array_key_exists($id, $labels)) {

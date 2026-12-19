@@ -20,6 +20,10 @@ final class MembershipStatusScopeTest extends PluginTestCase
     public function test_pausing_one_row_pauses_every_row_of_the_membership(): void
     {
         $updates = [];
+        $pausedEvents = 0;
+        add_action('fchub_memberships/grant_paused', static function () use (&$pausedEvents): void {
+            $pausedEvents++;
+        });
         $service = $this->service($this->rows([
             ['id' => 10, 'status' => 'active'],
             ['id' => 11, 'status' => 'active'],
@@ -30,11 +34,16 @@ final class MembershipStatusScopeTest extends PluginTestCase
         self::assertSame(['success' => true, 'grant_id' => 10], $result);
         self::assertSame([10, 11], array_column($updates, 0));
         self::assertSame(['paused', 'paused'], array_column(array_column($updates, 1), 'status'));
+        self::assertSame(1, $pausedEvents, 'Pausing a multi-rule membership must emit grant_paused once, not once per rule.');
     }
 
     public function test_resuming_one_row_resumes_every_paused_row_of_the_membership(): void
     {
         $updates = [];
+        $resumedEvents = 0;
+        add_action('fchub_memberships/grant_resumed', static function () use (&$resumedEvents): void {
+            $resumedEvents++;
+        });
         $service = $this->service($this->rows([
             ['id' => 10, 'status' => 'paused'],
             ['id' => 11, 'status' => 'paused'],
@@ -44,6 +53,7 @@ final class MembershipStatusScopeTest extends PluginTestCase
 
         self::assertSame(['success' => true, 'grant_id' => 10], $result);
         self::assertSame([10, 11], array_column($updates, 0));
+        self::assertSame(1, $resumedEvents, 'Resuming a multi-rule membership must emit grant_resumed once, not once per rule.');
     }
 
     public function test_a_row_already_in_the_target_state_is_left_alone(): void

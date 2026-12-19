@@ -177,25 +177,36 @@ class MembershipAnniversaryTrigger extends BaseTrigger
      */
     public static function checkAnniversaries(): void
     {
+        if (!has_action('fchub_memberships/grant_anniversary')) {
+            return;
+        }
+
         $grantRepo = new GrantRepository();
 
         global $wpdb;
         $table = \FChubMemberships\Support\CustomTableDatabase::identifier($wpdb->prefix . 'fchub_membership_grants');
 
         $milestones = [30, 60, 90, 180, 365, 730];
+        $today = (new \FChubMemberships\Support\Clock())->now()->setTime(0, 0, 0);
 
         foreach ($milestones as $days) {
+            $windowStart = $today->modify("-{$days} days")->format('Y-m-d H:i:s');
+            $windowEnd = $today->modify('-' . ($days - 1) . ' days')->format('Y-m-d H:i:s');
+
             $rows = \FChubMemberships\Support\CustomTableDatabase::getResults(\FChubMemberships\Support\CustomTableDatabase::prepare(
                 "SELECT * FROM {$table}
                  WHERE status = 'active'
-                   AND DATEDIFF(NOW(), created_at) = %d",
-                $days
+                   AND created_at >= %s
+                   AND created_at < %s",
+                $windowStart,
+                $windowEnd
             ), ARRAY_A);
 
             if (empty($rows)) {
                 continue;
             }
 
+            $firedForMembership = [];
             foreach ($rows as $row) {
                 $grant = self::hydrateGrant($row);
                 $meta = $grant['meta'] ?? [];
@@ -205,9 +216,13 @@ class MembershipAnniversaryTrigger extends BaseTrigger
                     continue;
                 }
 
-                do_action('fchub_memberships/grant_anniversary', $grant, $days);
+                $membershipKey = $grant['user_id'] . ':' . ($grant['plan_id'] ?? 0);
+                if (!isset($firedForMembership[$membershipKey])) {
+                    do_action('fchub_memberships/grant_anniversary', $grant, $days);
+                    $firedForMembership[$membershipKey] = true;
+                }
 
-                // Track fired milestone
+                // Track fired milestone on every rule row so future runs never re-fire
                 $firedMilestones[] = $days;
                 $meta['anniversary_milestones_fired'] = $firedMilestones;
                 $grantRepo->update($grant['id'], ['meta' => $meta]);

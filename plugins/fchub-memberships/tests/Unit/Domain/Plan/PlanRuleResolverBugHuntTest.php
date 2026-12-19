@@ -292,6 +292,49 @@ final class PlanRuleResolverBugHuntTest extends PluginTestCase
         self::assertCount(2, $unique);
     }
 
+    public function test_find_plans_with_resource_resolves_hierarchy_even_with_string_plan_ids(): void
+    {
+        $plans = [
+            1 => ['id' => 1, 'includes_plan_ids' => [5]],
+            5 => ['id' => 5, 'includes_plan_ids' => []],
+        ];
+        $planRepo = new class($plans) extends PlanRepository {
+            public int $activePlanQueries = 0;
+
+            public function __construct(private array $plans) {}
+
+            public function find(int $id): ?array
+            {
+                return $this->plans[$id] ?? null;
+            }
+
+            public function getActivePlans(): array
+            {
+                $this->activePlanQueries++;
+                return array_values($this->plans);
+            }
+        };
+        $ruleRepo = new class extends PlanRuleRepository {
+            public function __construct() {}
+
+            public function findPlansWithResource(string $provider, string $resourceType, string $resourceId): array
+            {
+                return $resourceId === '42' ? ['5'] : [];
+            }
+        };
+
+        $resolver = new PlanRuleResolver($planRepo, $ruleRepo);
+
+        // Unprotected resource short-circuits before loading active plans
+        self::assertSame([], $resolver->findPlansWithResource('wordpress_core', 'post', '999'));
+        self::assertSame(0, $planRepo->activePlanQueries);
+
+        // String '5' from MySQL must match int 5 in plan 1's hierarchy
+        $matched = $resolver->findPlansWithResource('wordpress_core', 'post', '42');
+        sort($matched);
+        self::assertSame([1, 5], $matched);
+    }
+
     // --- helpers ---
 
     private function createResolver(array $plans, array $rules): PlanRuleResolver

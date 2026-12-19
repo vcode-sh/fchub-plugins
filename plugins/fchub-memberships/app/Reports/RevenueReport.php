@@ -42,16 +42,23 @@ class RevenueReport
 
         $rows = \FChubMemberships\Support\CustomTableDatabase::getResults(\FChubMemberships\Support\CustomTableDatabase::prepare(
             "SELECT
-                DATE_FORMAT(g.created_at, '%%Y-%%m') AS month,
+                g.month,
                 g.plan_id,
                 p.title AS plan_title,
                 COALESCE(SUM(o.total_amount), 0) AS revenue
-             FROM {$this->grantsTable} g
-             JOIN {$this->ordersTable} o ON g.source_id = o.id AND g.source_type = 'order'
+             FROM (
+                SELECT DISTINCT
+                    DATE_FORMAT(created_at, '%%Y-%%m') AS month,
+                    plan_id,
+                    source_id
+                FROM {$this->grantsTable}
+                WHERE source_type = 'order'
+                  AND plan_id IS NOT NULL
+                  AND created_at >= %s
+                  AND created_at <= %s
+             ) g
+             JOIN {$this->ordersTable} o ON g.source_id = o.id
              LEFT JOIN {$this->plansTable} p ON g.plan_id = p.id
-             WHERE g.plan_id IS NOT NULL
-               AND g.created_at >= %s
-               AND g.created_at <= %s
              GROUP BY month, g.plan_id, p.title
              ORDER BY month ASC, revenue DESC",
             $range['from'],
@@ -86,10 +93,14 @@ class RevenueReport
                     ELSE s.recurring_amount
                 END
             ), 0)
-             FROM {$this->grantsTable} g
-             JOIN {$this->subscriptionsTable} s ON g.source_id = s.id AND g.source_type = 'subscription'
-             WHERE g.status = 'active'
-               AND s.status = %s",
+             FROM (
+                SELECT DISTINCT source_id
+                FROM {$this->grantsTable}
+                WHERE status = 'active'
+                  AND source_type = 'subscription'
+             ) g
+             JOIN {$this->subscriptionsTable} s ON g.source_id = s.id
+             WHERE s.status = %s",
                 'active',
             )
         );
@@ -116,11 +127,15 @@ class RevenueReport
 
         $totalRevenue = (int) \FChubMemberships\Support\CustomTableDatabase::getVar(\FChubMemberships\Support\CustomTableDatabase::prepare(
             "SELECT COALESCE(SUM(o.total_amount), 0)
-             FROM {$this->grantsTable} g
-             JOIN {$this->ordersTable} o ON g.source_id = o.id AND g.source_type = 'order'
-             WHERE g.status = 'active'
-               AND g.created_at >= %s
-               AND g.created_at <= %s",
+             FROM (
+                SELECT DISTINCT g.source_id
+                FROM {$this->grantsTable} g
+                WHERE g.status = 'active'
+                  AND g.source_type = 'order'
+                  AND g.created_at >= %s
+                  AND g.created_at <= %s
+             ) distinct_orders
+             JOIN {$this->ordersTable} o ON distinct_orders.source_id = o.id",
             $range['from'],
             $range['to']
         ));
@@ -145,12 +160,16 @@ class RevenueReport
                 p.title AS plan_title,
                 COUNT(DISTINCT g.user_id) AS member_count,
                 COALESCE(SUM(o.total_amount), 0) AS total_revenue
-             FROM {$this->grantsTable} g
-             JOIN {$this->ordersTable} o ON g.source_id = o.id AND g.source_type = 'order'
+             FROM (
+                SELECT DISTINCT plan_id, user_id, source_id
+                FROM {$this->grantsTable}
+                WHERE source_type = 'order'
+                  AND plan_id IS NOT NULL
+                  AND created_at >= %s
+                  AND created_at <= %s
+             ) g
+             JOIN {$this->ordersTable} o ON g.source_id = o.id
              LEFT JOIN {$this->plansTable} p ON g.plan_id = p.id
-             WHERE g.plan_id IS NOT NULL
-               AND g.created_at >= %s
-               AND g.created_at <= %s
              GROUP BY g.plan_id, p.title
              ORDER BY total_revenue DESC",
             $range['from'],

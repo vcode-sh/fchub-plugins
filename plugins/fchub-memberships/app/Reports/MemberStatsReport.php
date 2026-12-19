@@ -89,7 +89,8 @@ class MemberStatsReport
         $rows = \FChubMemberships\Support\CustomTableDatabase::getResults(\FChubMemberships\Support\CustomTableDatabase::prepare(
             "SELECT stat_date AS date, SUM(active_count) AS count
              FROM {$this->statsTable}
-             WHERE stat_date >= %s AND stat_date <= %s
+             WHERE plan_id = 0
+               AND stat_date >= %s AND stat_date <= %s
              GROUP BY stat_date
              ORDER BY stat_date ASC",
             $range['from_date'],
@@ -240,11 +241,15 @@ class MemberStatsReport
         if ($planId !== null) {
             $revenue = \FChubMemberships\Support\CustomTableDatabase::getVar(\FChubMemberships\Support\CustomTableDatabase::prepare(
                 "SELECT COALESCE(SUM(o.total_amount), 0)
-                 FROM {$this->grantsTable} g
-                 JOIN {$ordersTable} o ON g.source_id = o.id AND g.source_type = 'order'
-                 WHERE g.plan_id = %d
-                   AND g.created_at >= %s
-                   AND g.created_at <= %s",
+                 FROM (
+                    SELECT DISTINCT g.source_id
+                    FROM {$this->grantsTable} g
+                    WHERE g.plan_id = %d
+                      AND g.source_type = 'order'
+                      AND g.created_at >= %s
+                      AND g.created_at <= %s
+                 ) distinct_orders
+                 JOIN {$ordersTable} o ON distinct_orders.source_id = o.id",
                 $planId,
                 $from,
                 $to
@@ -252,10 +257,14 @@ class MemberStatsReport
         } else {
             $revenue = \FChubMemberships\Support\CustomTableDatabase::getVar(\FChubMemberships\Support\CustomTableDatabase::prepare(
                 "SELECT COALESCE(SUM(o.total_amount), 0)
-                 FROM {$this->grantsTable} g
-                 JOIN {$ordersTable} o ON g.source_id = o.id AND g.source_type = 'order'
-                 WHERE g.created_at >= %s
-                   AND g.created_at <= %s",
+                 FROM (
+                    SELECT DISTINCT g.source_id
+                    FROM {$this->grantsTable} g
+                    WHERE g.source_type = 'order'
+                      AND g.created_at >= %s
+                      AND g.created_at <= %s
+                 ) distinct_orders
+                 JOIN {$ordersTable} o ON distinct_orders.source_id = o.id",
                 $from,
                 $to
             ));

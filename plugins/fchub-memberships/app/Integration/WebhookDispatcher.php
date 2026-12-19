@@ -174,7 +174,7 @@ final class WebhookDispatcher
             $url = (string) $endpoint['url'];
             $signature = hash_hmac('sha256', $body, (string) $endpoint['secret']);
             $response = wp_remote_post($url, [
-                'timeout' => 15,
+                'timeout' => 5,
                 'headers' => [
                     'Content-Type' => 'application/json',
                     'X-FCHub-Signature' => $signature,

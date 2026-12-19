@@ -144,14 +144,16 @@ class CommentProtection
      */
     private function getCommentMode(int $postId): ?string
     {
+        $commentRules = $this->protectionRepo->getIndexedByResourceType('comment');
+
         // Check explicit comment protection for this post
-        $rule = $this->protectionRepo->findByResource('comment', (string) $postId);
+        $rule = $commentRules[(string) $postId] ?? null;
         if ($rule) {
             return $rule['meta']['comment_mode'] ?? 'hide_all';
         }
 
         // Check wildcard comment protection
-        $wildcardRule = $this->protectionRepo->findByResource('comment', '*');
+        $wildcardRule = $commentRules['*'] ?? null;
         if ($wildcardRule) {
             // Check if the parent post is actually content-protected
             $postType = get_post_type($postId);
@@ -201,12 +203,13 @@ class CommentProtection
      */
     private function getRestrictionMessage(int $postId): string
     {
-        $rule = $this->protectionRepo->findByResource('comment', (string) $postId);
+        $commentRules = $this->protectionRepo->getIndexedByResourceType('comment');
+        $rule = $commentRules[(string) $postId] ?? null;
         if ($rule && !empty($rule['meta']['restriction_message'])) {
             return $rule['meta']['restriction_message'];
         }
 
-        $wildcardRule = $this->protectionRepo->findByResource('comment', '*');
+        $wildcardRule = $commentRules['*'] ?? null;
         if ($wildcardRule && !empty($wildcardRule['meta']['restriction_message'])) {
             return $wildcardRule['meta']['restriction_message'];
         }

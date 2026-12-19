@@ -9,6 +9,9 @@ defined('ABSPATH') || exit;
 
 final class FluentCartRuntimeModule implements ModuleInterface
 {
+    public const SCHEMA_VERIFIED_OPTION = 'fchub_memberships_schema_verified';
+    public const SCHEMA_VERIFY_TTL = 43200;
+
     public function key(): string
     {
         return 'fluentcart_runtime';
@@ -20,6 +23,34 @@ final class FluentCartRuntimeModule implements ModuleInterface
         add_action('init', [$this, 'bootRuntime'], 3);
     }
 
+    public static function hasFreshSchemaVerification(): bool
+    {
+        $verified = get_option(self::SCHEMA_VERIFIED_OPTION, null);
+        if (!is_array($verified) || ($verified['version'] ?? null) !== FCHUB_MEMBERSHIPS_DB_VERSION) {
+            return false;
+        }
+
+        $verifiedAt = $verified['verified_at'] ?? null;
+        if (!is_int($verifiedAt)) {
+            return false;
+        }
+
+        $now = time();
+        return $verifiedAt <= $now + 60 && ($now - $verifiedAt) < self::SCHEMA_VERIFY_TTL;
+    }
+
+    public static function markSchemaVerified(): void
+    {
+        update_option(
+            self::SCHEMA_VERIFIED_OPTION,
+            [
+                'version' => FCHUB_MEMBERSHIPS_DB_VERSION,
+                'verified_at' => time(),
+            ],
+            true
+        );
+    }
+
     public function bootRuntime(): void
     {
         if (!defined('FLUENTCART_VERSION')) {
@@ -28,16 +59,22 @@ final class FluentCartRuntimeModule implements ModuleInterface
 
         \FChubMemberships\Support\Migrations::ensureAdministratorCapability();
 
-        $currentDbVersion = get_option('fchub_memberships_db_version', '0');
+        $currentDbVersion = (string) get_option('fchub_memberships_db_version', '0');
         $needsMigration = version_compare($currentDbVersion, FCHUB_MEMBERSHIPS_DB_VERSION, '<');
-        if (!$needsMigration) {
-            $needsMigration = \FChubMemberships\Support\Migrations::verifySchema() !== [];
+        if (!$needsMigration && !self::hasFreshSchemaVerification()) {
+            if (\FChubMemberships\Support\Migrations::verifySchema() !== []) {
+                $needsMigration = true;
+            } else {
+                self::markSchemaVerified();
+            }
         }
         if ($needsMigration) {
             $migrationResult = \FChubMemberships\Support\Migrations::run();
             if ($migrationResult['success']) {
                 update_option('fchub_memberships_db_version', FCHUB_MEMBERSHIPS_DB_VERSION);
+                self::markSchemaVerified();
             } else {
+                delete_option(self::SCHEMA_VERIFIED_OPTION);
                 $failureDescription = implode('; ', $migrationResult['failures']);
                 \FChubMemberships\Support\Logger::error(
                     'Membership database migration failed',
@@ -68,7 +105,16 @@ final class FluentCartRuntimeModule implements ModuleInterface
         ))->registerHooks();
         (new \FChubMemberships\Integration\WebhookDispatcher())->register();
         (new \FChubMemberships\Integration\FluentCrmSync())->register();
-        (new \FChubMemberships\Integration\FluentCommunitySync())->register();
+        if (defined('FLUENT_COMMUNITY_PLUGIN_VERSION')) {
+            $settings = get_option('fchub_memberships_settings', []);
+            if (
+                is_array($settings)
+                && ($settings['fc_enabled'] ?? 'no') === 'yes'
+                && !empty($settings['fc_space_mappings'])
+            ) {
+                (new \FChubMemberships\Integration\FluentCommunitySync())->register();
+            }
+        }
         (new \FChubMemberships\Domain\UrlProtection())->register();
         (new \FChubMemberships\Domain\ContentProtection())->register();
         (new \FChubMemberships\Domain\CommentProtection())->register();

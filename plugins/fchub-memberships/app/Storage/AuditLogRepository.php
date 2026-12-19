@@ -102,15 +102,15 @@ class AuditLogRepository
      *
      * @return int Number of rows deleted.
      */
-    public function cleanup(int $retentionDays = 90): int
+    public function cleanup(int $retentionDays = 90, int $limit = 1000): int
     {
-        global $wpdb;
-
         $cutoff = gmdate('Y-m-d H:i:s', strtotime("-{$retentionDays} days"));
+        $limit = max(1, $limit);
 
         return (int) \FChubMemberships\Support\CustomTableDatabase::query(\FChubMemberships\Support\CustomTableDatabase::prepare(
-            "DELETE FROM {$this->table} WHERE created_at < %s",
-            $cutoff
+            "DELETE FROM {$this->table} WHERE created_at < %s LIMIT %d",
+            $cutoff,
+            $limit
         ));
     }
 

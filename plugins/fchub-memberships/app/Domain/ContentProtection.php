@@ -400,11 +400,11 @@ class ContentProtection
                 <?php
                 $planRepo = new \FChubMemberships\Storage\PlanRepository();
                 $implicitNames = [];
-                foreach ($implicitPlanIds as $pid) {
-                    $p = $planRepo->find((int) $pid);
-                    if ($p) {
-                        $implicitNames[] = $p['title'];
-                    }
+                $implicitPlans = count($implicitPlanIds) === 1
+                    ? array_filter([$planRepo->find((int) reset($implicitPlanIds))])
+                    : $planRepo->findMany($implicitPlanIds);
+                foreach ($implicitPlans as $p) {
+                    $implicitNames[] = $p['title'];
                 }
                 echo esc_html(implode(', ', $implicitNames));
                 ?>
@@ -855,9 +855,11 @@ class ContentProtection
 
         $planRepo = new \FChubMemberships\Storage\PlanRepository();
         $names = [];
-        foreach ($allPlanIds as $planId) {
-            $plan = $planRepo->find((int) $planId);
-            if ($plan && $plan['status'] === 'active') {
+        $plans = count($allPlanIds) === 1
+            ? array_filter([$planRepo->find((int) reset($allPlanIds))])
+            : $planRepo->findMany($allPlanIds);
+        foreach ($plans as $plan) {
+            if ($plan['status'] === 'active') {
                 $names[] = $plan['title'];
             }
         }

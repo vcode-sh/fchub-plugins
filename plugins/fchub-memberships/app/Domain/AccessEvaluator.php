@@ -23,10 +23,15 @@ class AccessEvaluator
     /** @var array Per-request cache */
     private static array $cache = [];
 
+    /** @var array<string, bool> */
+    private static array $protectedCache = [];
+
     /** @var array<string, array<int|string, int>> */
     private static array $countCache = [];
 
     private static ?object $cacheContext = null;
+
+    private static ?string $cachePrefix = null;
 
     public function __construct(
         ?GrantRepository $grantRepo = null,
@@ -115,35 +120,38 @@ class AccessEvaluator
             }
         }
 
-        $policyResolver = $this->resourcePolicyResolver();
-        $policy = $policyResolver->resolve($provider, $resourceType, $resourceId);
-        foreach ($this->grantRepo->getEffectivePlanMembershipsForUser($userId) as $planGrant) {
-            $planId = (int) ($planGrant['plan_id'] ?? 0);
-            if ($planId <= 0) {
-                continue;
-            }
-            $policyResolver->ensurePlanPath($policy, $planId);
-            foreach ($policy->pathsForPlan($planId) as $path) {
-                $pathResult = $this->evaluatePolicyPath($path, $planGrant);
-                if (!$pathResult['applicable']) {
+        $planMemberships = $this->grantRepo->getEffectivePlanMembershipsForUser($userId);
+        if ($planMemberships !== []) {
+            $policyResolver = $this->resourcePolicyResolver();
+            $policy = $policyResolver->resolve($provider, $resourceType, $resourceId);
+            foreach ($planMemberships as $planGrant) {
+                $planId = (int) ($planGrant['plan_id'] ?? 0);
+                if ($planId <= 0) {
                     continue;
                 }
-                $trialActive = !empty($planGrant['trial_ends_at'])
-                    && $this->localTimestamp($planGrant['trial_ends_at']) > $this->clock->now()->getTimestamp();
-                if ($pathResult['drip_available_at'] === null) {
-                    $result = ['allowed' => true, 'reason' => Constants::REASON_PLAN_GRANT, 'drip_locked' => false, 'drip_available_at' => null, 'grant' => $planGrant, 'trial_active' => $trialActive];
-                    self::$cache[$cacheKey] = $result;
-                    return $result;
+                $policyResolver->ensurePlanPath($policy, $planId);
+                foreach ($policy->pathsForPlan($planId) as $path) {
+                    $pathResult = $this->evaluatePolicyPath($path, $planGrant);
+                    if (!$pathResult['applicable']) {
+                        continue;
+                    }
+                    $trialActive = !empty($planGrant['trial_ends_at'])
+                        && $this->localTimestamp($planGrant['trial_ends_at']) > $this->clock->now()->getTimestamp();
+                    if ($pathResult['drip_available_at'] === null) {
+                        $result = ['allowed' => true, 'reason' => Constants::REASON_PLAN_GRANT, 'drip_locked' => false, 'drip_available_at' => null, 'grant' => $planGrant, 'trial_active' => $trialActive];
+                        self::$cache[$cacheKey] = $result;
+                        return $result;
+                    }
+                    $candidate = [
+                        'allowed' => false,
+                        'reason' => Constants::REASON_DRIP_LOCKED,
+                        'drip_locked' => true,
+                        'drip_available_at' => $pathResult['drip_available_at'],
+                        'grant' => $planGrant,
+                        'trial_active' => $trialActive,
+                    ];
+                    $dripLocked = $this->earlierDripLock($dripLocked, $candidate);
                 }
-                $candidate = [
-                    'allowed' => false,
-                    'reason' => Constants::REASON_DRIP_LOCKED,
-                    'drip_locked' => true,
-                    'drip_available_at' => $pathResult['drip_available_at'],
-                    'grant' => $planGrant,
-                    'trial_active' => $trialActive,
-                ];
-                $dripLocked = $this->earlierDripLock($dripLocked, $candidate);
             }
         }
 
@@ -223,33 +231,39 @@ class AccessEvaluator
      */
     public function isProtected(string $provider, string $resourceType, string $resourceId): bool
     {
+        $this->ensureCacheContext();
+        $cacheKey = "{$provider}\0{$resourceType}\0{$resourceId}";
+        if (array_key_exists($cacheKey, self::$protectedCache)) {
+            return self::$protectedCache[$cacheKey];
+        }
+
         $policyResolver = $this->resourcePolicyResolver();
         if ($policyResolver->canUseGlobalRuleShortcut()
             && !$policyResolver->hasAnyProtectionOrPlanRules()
         ) {
-            return false;
+            return self::$protectedCache[$cacheKey] = false;
         }
 
         // Check explicit protection rules
         if ($this->protectionRepo->isProtected($resourceType, $resourceId)) {
-            return true;
+            return self::$protectedCache[$cacheKey] = true;
         }
 
         // Check if resource is in any plan's rules (implicit protection)
         $planIds = $this->ruleResolver->findPlansWithResource($provider, $resourceType, $resourceId);
         if (!empty($planIds)) {
-            return true;
+            return self::$protectedCache[$cacheKey] = true;
         }
 
         // Check taxonomy inheritance: if any of this post's terms are protected,
         // the post inherits protection (only for WordPress post types)
         if ($provider === Constants::PROVIDER_WORDPRESS_CORE && post_type_exists($resourceType)) {
             if ($this->isProtectedViaTaxonomy($resourceType, $resourceId)) {
-                return true;
+                return self::$protectedCache[$cacheKey] = true;
             }
         }
 
-        return false;
+        return self::$protectedCache[$cacheKey] = false;
     }
 
     /**
@@ -301,9 +315,11 @@ class AccessEvaluator
         $planIds = $this->ruleResolver->findPlansWithResource(Constants::PROVIDER_WORDPRESS_CORE, $resourceType, $resourceId);
         if (!empty($planIds)) {
             $planRepo = new \FChubMemberships\Storage\PlanRepository();
-            foreach ($planIds as $planId) {
-                $plan = $planRepo->find($planId);
-                if ($plan && !empty($plan['restriction_message'])) {
+            $plans = count($planIds) === 1
+                ? array_filter([$planRepo->find((int) reset($planIds))])
+                : $planRepo->findMany($planIds);
+            foreach ($plans as $plan) {
+                if (!empty($plan['restriction_message'])) {
                     return $plan['restriction_message'];
                 }
             }
@@ -500,6 +516,13 @@ class AccessEvaluator
     public static function clearUserCache(int $userId): void
     {
         delete_transient('fchub_user_' . $userId . '_accessible_posts_active');
+        $prefix = $userId . ':';
+        foreach (array_keys(self::$cache) as $key) {
+            if (str_starts_with((string) $key, $prefix)) {
+                unset(self::$cache[$key]);
+            }
+        }
+        self::$countCache = [];
         GrantRepository::clearRequestCache();
     }
 
@@ -509,8 +532,10 @@ class AccessEvaluator
     public static function clearCache(): void
     {
         self::$cache = [];
+        self::$protectedCache = [];
         self::$countCache = [];
         self::$cacheContext = null;
+        self::$cachePrefix = null;
         ResourceAccessPolicyResolver::clearRequestCache();
         GrantRepository::clearRequestCache();
     }
@@ -690,12 +715,14 @@ class AccessEvaluator
     private function ensureCacheContext(): void
     {
         global $wpdb;
-        if (self::$cacheContext === $wpdb) {
+        $prefix = (string) ($wpdb->prefix ?? '');
+        if (self::$cacheContext === $wpdb && self::$cachePrefix === $prefix) {
             return;
         }
 
         self::clearCache();
         self::$cacheContext = $wpdb;
+        self::$cachePrefix = $prefix;
     }
 
     /**

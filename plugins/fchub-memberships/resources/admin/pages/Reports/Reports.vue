@@ -286,12 +286,25 @@ const tabLoaded = reactive({
   retention: false,
 })
 
+let overviewSequence = 0
+
 async function loadOverview() {
+  const requestId = ++overviewSequence
   overviewLoading.value = true
   membersChartLoading.value = true
-  try {
-    const params = getDateParams()
-    const response = await reports.overview(params)
+  const params = getDateParams()
+
+  const [overviewResult, membersResult] = await Promise.allSettled([
+    reports.overview(params),
+    reports.membersOverTime(params),
+  ])
+
+  if (requestId !== overviewSequence) {
+    return
+  }
+
+  if (overviewResult.status === 'fulfilled') {
+    const response = overviewResult.value
     const data = response.data ?? response
     overview.value = {
       active_members: data.active_members ?? 0,
@@ -299,15 +312,11 @@ async function loadOverview() {
       churned: data.churned_this_month ?? 0,
       retention_rate: data.churn_rate != null ? Math.round(100 - data.churn_rate) : 100,
     }
-  } catch {
-    // defaults
-  } finally {
-    overviewLoading.value = false
   }
+  overviewLoading.value = false
 
-  try {
-    const params = getDateParams()
-    const response = await reports.membersOverTime(params)
+  if (membersResult.status === 'fulfilled') {
+    const response = membersResult.value
     const rows = response.data ?? response
     membersChartData.value = {
       labels: rows.map((r) => formatReportPeriodLabel(r.date)),
@@ -322,11 +331,10 @@ async function loadOverview() {
         },
       ],
     }
-  } catch {
+  } else {
     membersChartData.value = null
-  } finally {
-    membersChartLoading.value = false
   }
+  membersChartLoading.value = false
 
   tabLoaded.overview = true
 }

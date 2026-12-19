@@ -99,8 +99,17 @@ class ContentController
     private static function indexResponse(\WP_REST_Request $request): \WP_REST_Response
     {
         $repo = new ProtectionRuleRepository();
+        $rawResourceTypes = $request->get_param('resource_types');
+        $resourceTypes = [];
+        if (is_array($rawResourceTypes)) {
+            $resourceTypes = array_values(array_filter(array_map('sanitize_key', $rawResourceTypes)));
+        } elseif (is_string($rawResourceTypes) && trim($rawResourceTypes) !== '') {
+            $resourceTypes = array_values(array_filter(array_map('sanitize_key', explode(',', $rawResourceTypes))));
+        }
+
         $filters = [
             'resource_type'   => $request->get_param('resource_type'),
+            'resource_types'  => $resourceTypes,
             'protection_mode' => $request->get_param('protection_mode'),
             'plan_id'         => $request->get_param('plan_id'),
         ];

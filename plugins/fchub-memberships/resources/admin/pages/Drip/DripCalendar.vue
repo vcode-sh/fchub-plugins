@@ -219,7 +219,11 @@ function selectDay(day) {
   fetchDayDetail()
 }
 
+let calendarRequestSeq = 0
+let detailRequestSeq = 0
+
 async function fetchCalendar() {
+  const requestId = ++calendarRequestSeq
   calendarLoading.value = true
   try {
     const from = formatDateStr(currentYear.value, currentMonth.value, 1)
@@ -229,27 +233,32 @@ async function fetchCalendar() {
       from: `${from} 00:00:00`,
       to,
     })
+    if (requestId !== calendarRequestSeq) return
     calendarData.value = res.data ?? res ?? {}
   } catch {
+    if (requestId !== calendarRequestSeq) return
     calendarData.value = {}
   } finally {
-    calendarLoading.value = false
+    if (requestId === calendarRequestSeq) calendarLoading.value = false
   }
 }
 
 async function fetchDayDetail() {
   if (!selectedDate.value) return
+  const requestId = ++detailRequestSeq
   detailLoading.value = true
   try {
     const res = await drip.queue({
       date: selectedDate.value,
       per_page: 100,
     })
+    if (requestId !== detailRequestSeq) return
     dayUnlocks.value = res.data ?? []
   } catch {
+    if (requestId !== detailRequestSeq) return
     dayUnlocks.value = []
   } finally {
-    detailLoading.value = false
+    if (requestId === detailRequestSeq) detailLoading.value = false
   }
 }
 

@@ -2,7 +2,7 @@ const config = window.fchubMembershipsAdmin || {}
 const baseUrl = (config.rest_url || '/wp-json/fchub-memberships/v1/').replace(/\/$/, '')
 const nonce = config.nonce || ''
 
-async function request(method, endpoint, { params, body } = {}) {
+async function request(method, endpoint, { params, body, signal } = {}) {
   let url = `${baseUrl}/${endpoint}`
 
   if (params) {
@@ -18,6 +18,10 @@ async function request(method, endpoint, { params, body } = {}) {
   const options = {
     method,
     headers: { 'X-WP-Nonce': nonce },
+  }
+
+  if (signal) {
+    options.signal = signal
   }
 
   if (body !== undefined) {
@@ -43,8 +47,8 @@ async function request(method, endpoint, { params, body } = {}) {
 }
 
 export const apiClient = {
-  get: (endpoint, params) => request('GET', endpoint, { params }),
-  post: (endpoint, data) => request('POST', endpoint, { body: data }),
-  put: (endpoint, data) => request('PUT', endpoint, { body: data }),
-  del: (endpoint) => request('DELETE', endpoint),
+  get: (endpoint, params, options = {}) => request('GET', endpoint, { params, signal: options.signal }),
+  post: (endpoint, data, options = {}) => request('POST', endpoint, { body: data, signal: options.signal }),
+  put: (endpoint, data, options = {}) => request('PUT', endpoint, { body: data, signal: options.signal }),
+  del: (endpoint, options = {}) => request('DELETE', endpoint, { signal: options.signal }),
 }
