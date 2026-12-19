@@ -56,7 +56,9 @@ final class OpenExchangeRatesProvider implements ProviderContract
         $rates = [];
 
         foreach ($body['rates'] as $code => $rate) {
-            $rates[strtoupper($code)] = (string) $rate;
+            $rates[strtoupper($code)] = is_float($rate)
+                ? rtrim(rtrim(sprintf('%.10F', $rate), '0'), '.')
+                : (string) $rate;
         }
 
         if (!self::hasPositiveBaseRate($rates, $baseCurrency)) {

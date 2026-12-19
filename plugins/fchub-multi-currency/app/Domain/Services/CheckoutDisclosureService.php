@@ -11,6 +11,16 @@ defined('ABSPATH') || exit;
 
 final class CheckoutDisclosureService
 {
+    /**
+     * @var array<string, array<string, bool>>
+     */
+    public const ALLOWED_HTML = [
+        'strong' => [],
+        'em'     => [],
+        'br'     => [],
+        'span'   => ['class' => true],
+    ];
+
     public function __construct(
         private OptionStore $optionStore,
     ) {
@@ -41,11 +51,6 @@ final class CheckoutDisclosureService
             $template,
         );
 
-        return wp_kses($text, [
-            'strong' => [],
-            'em'     => [],
-            'br'     => [],
-            'span'   => ['class' => true],
-        ]);
+        return wp_kses($text, self::ALLOWED_HTML);
     }
 }

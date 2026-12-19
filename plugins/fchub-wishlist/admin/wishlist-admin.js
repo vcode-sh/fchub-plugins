@@ -539,15 +539,27 @@
         return true;
     }
 
-    function tryInjectSidebar() {
-        if (!injectSettingsSidebarItem()) {
-            requestAnimationFrame(tryInjectSidebar);
+    var MAX_INJECT_ATTEMPTS = 120;
+    var injectRafId = null;
+
+    function tryInjectSidebar(attempt) {
+        var count = typeof attempt === 'number' ? attempt : 0;
+        if (injectSettingsSidebarItem() || count >= MAX_INJECT_ATTEMPTS) {
+            injectRafId = null;
+            return;
         }
+        injectRafId = requestAnimationFrame(function () {
+            tryInjectSidebar(count + 1);
+        });
     }
 
     function onHashChange() {
+        if (injectRafId !== null) {
+            cancelAnimationFrame(injectRafId);
+            injectRafId = null;
+        }
         if (window.location.hash.indexOf('#/settings') === 0) {
-            tryInjectSidebar();
+            tryInjectSidebar(0);
         }
     }
 

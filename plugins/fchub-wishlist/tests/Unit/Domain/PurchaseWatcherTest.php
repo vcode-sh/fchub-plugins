@@ -105,4 +105,103 @@ class PurchaseWatcherTest extends TestCase
         // Query for user wishlist was attempted
         $this->assertQueryContains('user_id');
     }
+
+    #[Test]
+    public function testOnOrderPaidResolvesUserFromRealFluentCartOrderWithoutUserIdProperty(): void
+    {
+        $this->setWpdbMockRow(null);
+
+        // Real FluentCart order shape: no $order->user_id; WP user lives on $order->customer->user_id.
+        $order = new class {
+            public int $id = 1001;
+            public object $customer;
+            /** @var array<int, object> */
+            public array $order_items = [];
+
+            public function __construct()
+            {
+                $this->customer = (object) ['id' => 9, 'user_id' => 77];
+                $this->order_items = [(object) ['post_id' => 100, 'object_id' => 200]];
+            }
+        };
+
+        PurchaseWatcher::onOrderPaid(['order' => $order]);
+
+        $this->assertQueryContains('WHERE user_id = 77');
+    }
+
+    #[Test]
+    public function testOnOrderPaidFallsBackToCustomerTableLookupByCustomerId(): void
+    {
+        $this->setWpdbMockVar('88');
+        $this->setWpdbMockRow(null);
+
+        $order = new class {
+            public int $id = 1002;
+            public int $customer_id = 15;
+            /** @var array<int, object> */
+            public array $order_items = [];
+
+            public function __construct()
+            {
+                $this->order_items = [(object) ['post_id' => 100, 'object_id' => 200]];
+            }
+        };
+
+        PurchaseWatcher::onOrderPaid(['order' => $order]);
+
+        $this->assertQueryContains('FROM `wp_fct_customers` WHERE id = 15');
+        $this->assertQueryContains('WHERE user_id = 88');
+    }
+
+    #[Test]
+    public function testOnOrderPaidSkipsCustomerTableQueryForHydratedGuestOrder(): void
+    {
+        $order = new class {
+            public int $id = 1003;
+            public int $customer_id = 19;
+            public object $customer;
+            /** @var array<int, object> */
+            public array $order_items = [];
+
+            public function __construct()
+            {
+                $this->customer = (object) ['id' => 19, 'user_id' => 0];
+                $this->order_items = [(object) ['post_id' => 100, 'object_id' => 200]];
+            }
+        };
+
+        $GLOBALS['wpdb']->resetQueries();
+        PurchaseWatcher::onOrderPaid(['order' => $order]);
+
+        $this->assertSame([], $GLOBALS['wpdb']->queries);
+    }
+
+    #[Test]
+    public function testOnOrderPaidFallsThroughZeroOrderUserIdToEventCustomer(): void
+    {
+        $this->setWpdbMockRow(null);
+
+        $order = MockBuilder::order([
+            'user_id'     => 0,
+            'order_items' => [MockBuilder::orderItem(['post_id' => 100, 'object_id' => 200])],
+        ]);
+
+        PurchaseWatcher::onOrderPaid([
+            'order'    => $order,
+            'customer' => (object) ['id' => 21, 'user_id' => 91],
+        ]);
+
+        $this->assertQueryContains('WHERE user_id = 91');
+    }
+
+    #[Test]
+    public function testOnOrderPaidExitsSafelyForNonObjectOrder(): void
+    {
+        $GLOBALS['wpdb']->resetQueries();
+        PurchaseWatcher::onOrderPaid(['order' => 'not-an-object']);
+
+        $this->assertSame([], $GLOBALS['wpdb']->queries);
+        $this->assertHookNotFired('fchub_wishlist/items_auto_removed');
+    }
 }

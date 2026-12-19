@@ -82,4 +82,31 @@ final class BlocksModuleTest extends TestCase
         $this->assertStringContainsString('fchub-mc-switcher--direction-auto', $html);
         $this->assertStringContainsString('class="fchub-mc-switcher__code">USD</span>', $html);
     }
+
+    #[Test]
+    public function testBlockEditorLocalizationNeverExposesApiKeys(): void
+    {
+        $this->setOption('fchub_mc_settings', [
+            'enabled'                  => 'yes',
+            'base_currency'            => 'EUR',
+            'default_display_currency' => 'USD',
+            'rate_provider_api_key'    => 'secret-rate-key-123',
+            'geo_api_key'              => 'secret-geo-key-456',
+            'display_currencies'       => [
+                ['code' => 'USD', 'name' => 'US Dollar', 'symbol' => '$', 'decimals' => 2, 'position' => 'left'],
+            ],
+        ]);
+
+        BlocksModule::registerAssets();
+        BlocksModule::enqueueEditorAssets();
+
+        $localized = $GLOBALS['wp_localized_scripts']['fchub-mc-switcher-block-editor-script']['fchubMcBlockEditor'] ?? [];
+        $settings = $localized['settings'] ?? [];
+
+        $this->assertArrayNotHasKey('rate_provider_api_key', $settings);
+        $this->assertArrayNotHasKey('geo_api_key', $settings);
+        $this->assertStringNotContainsString('secret-rate-key-123', (string) json_encode($localized));
+        $this->assertStringNotContainsString('secret-geo-key-456', (string) json_encode($localized));
+        $this->assertSame('USD', $settings['default_display_currency'] ?? null);
+    }
 }

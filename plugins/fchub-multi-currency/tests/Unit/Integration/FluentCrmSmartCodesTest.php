@@ -511,4 +511,30 @@ final class FluentCrmSmartCodesTest extends TestCase
 
         $this->assertSame('$50.00', $result);
     }
+
+    #[Test]
+    public function testParseCacheIsIsolatedAcrossMultisiteBlogs(): void
+    {
+        $GLOBALS['wp_mock_current_blog_id'] = 1;
+        FunnelSubscriber::setMockData([1 => ['id' => 1, 'source_ref_id' => 42]]);
+        $orderBlog1 = $this->makeOrder('USD', 10000, 9000, [
+            '_fchub_mc_display_currency' => 'EUR',
+            '_fchub_mc_rate'             => '0.92',
+        ]);
+        $orderBlog1->id = 42;
+        Order::setMockOrder(42, $orderBlog1);
+
+        $subscriber = (object) ['funnel_subscriber_id' => 1];
+        $this->assertSame('EUR', FluentCrmSmartCodes::parse('mc_order', 'display_currency', 'N/A', $subscriber));
+
+        $GLOBALS['wp_mock_current_blog_id'] = 2;
+        $orderBlog2 = $this->makeOrder('USD', 10000, 9000, [
+            '_fchub_mc_display_currency' => 'GBP',
+            '_fchub_mc_rate'             => '0.79',
+        ]);
+        $orderBlog2->id = 42;
+        Order::setMockOrder(42, $orderBlog2);
+
+        $this->assertSame('GBP', FluentCrmSmartCodes::parse('mc_order', 'display_currency', 'N/A', $subscriber));
+    }
 }

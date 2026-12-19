@@ -34,6 +34,20 @@ final class FluentCrmSmartCodes
         'fluent_cart/subscription_expired_validity',
     ];
 
+    private const MAX_CACHE_ENTRIES = 200;
+
+    /** @var array<string, object|false> */
+    private static array $orderCache = [];
+
+    /** @var array<string, mixed> */
+    private static array $funnelSubscriberCache = [];
+
+    public static function resetCache(): void
+    {
+        self::$orderCache = [];
+        self::$funnelSubscriberCache = [];
+    }
+
     public static function register(): void
     {
         if (!defined('FLUENTCRM')) {
@@ -93,9 +107,19 @@ final class FluentCrmSmartCodes
                 return $defaultValue;
             }
 
-            $funnelSub = \FluentCrm\App\Models\FunnelSubscriber::query()
-                ->where('id', $funnelSubscriberId)
-                ->first();
+            $blogId = function_exists('get_current_blog_id') ? (int) get_current_blog_id() : 0;
+            $funnelSubKey = $blogId . ':' . (int) $funnelSubscriberId;
+            if (array_key_exists($funnelSubKey, self::$funnelSubscriberCache)) {
+                $funnelSub = self::$funnelSubscriberCache[$funnelSubKey];
+            } else {
+                if (count(self::$funnelSubscriberCache) >= self::MAX_CACHE_ENTRIES) {
+                    unset(self::$funnelSubscriberCache[array_key_first(self::$funnelSubscriberCache)]);
+                }
+                $funnelSub = \FluentCrm\App\Models\FunnelSubscriber::query()
+                    ->where('id', $funnelSubscriberId)
+                    ->first();
+                self::$funnelSubscriberCache[$funnelSubKey] = $funnelSub ?: false;
+            }
 
             if (!$funnelSub) {
                 return $defaultValue;
@@ -107,7 +131,17 @@ final class FluentCrmSmartCodes
                 return $defaultValue;
             }
 
-            $order = \FluentCart\App\Models\Order::query()->find((int) $sourceRefId);
+            $orderId = (int) $sourceRefId;
+            $orderKey = $blogId . ':' . $orderId;
+            if (array_key_exists($orderKey, self::$orderCache)) {
+                $order = self::$orderCache[$orderKey];
+            } else {
+                if (count(self::$orderCache) >= self::MAX_CACHE_ENTRIES) {
+                    unset(self::$orderCache[array_key_first(self::$orderCache)]);
+                }
+                $order = \FluentCart\App\Models\Order::query()->find($orderId);
+                self::$orderCache[$orderKey] = $order ?: false;
+            }
 
             if (!$order) {
                 return $defaultValue;

@@ -24,6 +24,10 @@ final class ExchangeRateRepositoryTest extends TestCase
             'FROM `wp_fchub_mc_rate_history` WHERE base_currency',
             implode(' ', $GLOBALS['wpdb']->queries),
         );
+        $this->assertStringContainsString(
+            'ORDER BY fetched_at DESC, id DESC LIMIT 1',
+            implode(' ', $GLOBALS['wpdb']->queries),
+        );
     }
 
     #[Test]
@@ -67,7 +71,9 @@ final class ExchangeRateRepositoryTest extends TestCase
 
         $this->assertSame([], $result);
         $queries = implode(' ', $GLOBALS['wpdb']->queries);
-        $this->assertSame(2, substr_count($queries, '`wp_fchub_mc_rate_history`'));
+        $this->assertSame(3, substr_count($queries, '`wp_fchub_mc_rate_history`'));
+        $this->assertStringContainsString('INNER JOIN', $queries);
+        $this->assertStringContainsString('GROUP BY quote_currency', $queries);
     }
 
     #[Test]

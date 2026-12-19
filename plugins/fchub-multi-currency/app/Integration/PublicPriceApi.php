@@ -24,6 +24,16 @@ defined('ABSPATH') || exit;
  */
 final class PublicPriceApi
 {
+    private const MAX_CACHE_ENTRIES = 200;
+
+    /** @var array<string, Order|false> */
+    private static array $orderCache = [];
+
+    public static function resetOrderCache(): void
+    {
+        self::$orderCache = [];
+    }
+
     public static function formatPrice(float $basePrice): string
     {
         if (!defined('FLUENTCART_VERSION')) {
@@ -56,8 +66,7 @@ final class PublicPriceApi
             return null;
         }
 
-        /** @var Order|null $order */
-        $order = Order::query()->find($orderId);
+        $order = self::findOrder($orderId);
         if ($order === null) {
             return null;
         }
@@ -81,8 +90,7 @@ final class PublicPriceApi
             return (string) $basePrice;
         }
 
-        /** @var Order|null $order */
-        $order = Order::query()->find($orderId);
+        $order = self::findOrder($orderId);
         if ($order === null) {
             return CurrencySettings::getPriceHtml($basePrice);
         }
@@ -99,5 +107,26 @@ final class PublicPriceApi
             (string) $displayCurrency,
             new OptionStore(),
         );
+    }
+
+    private static function findOrder(int $orderId): ?Order
+    {
+        $blogId = function_exists('get_current_blog_id') ? (int) get_current_blog_id() : 0;
+        $cacheKey = $blogId . ':' . $orderId;
+
+        if (array_key_exists($cacheKey, self::$orderCache)) {
+            $cached = self::$orderCache[$cacheKey];
+            return $cached === false ? null : $cached;
+        }
+
+        if (count(self::$orderCache) >= self::MAX_CACHE_ENTRIES) {
+            unset(self::$orderCache[array_key_first(self::$orderCache)]);
+        }
+
+        /** @var Order|null $order */
+        $order = Order::query()->find($orderId);
+        self::$orderCache[$cacheKey] = $order ?? false;
+
+        return $order;
     }
 }

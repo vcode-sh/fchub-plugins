@@ -64,6 +64,10 @@ register_activation_hook(__FILE__, function () {
     $optionStore = new FChubMultiCurrency\Storage\OptionStore();
     $optionStore->ensureExplicitRateProvider();
     FChubMultiCurrency\Support\RateSchedule::sync($optionStore);
+
+    if (!wp_next_scheduled('fchub_mc_daily_maintenance')) {
+        wp_schedule_event(time(), 'daily', 'fchub_mc_daily_maintenance');
+    }
 });
 
 /**
@@ -103,27 +107,41 @@ add_action('init', function () {
         return;
     }
 
-    // Run migrations if DB version changed
+    // Run migrations and schedule reconciliation only when DB version changes.
     $currentDbVersion = get_option('fchub_mc_db_version', '0');
     if (version_compare($currentDbVersion, FCHUB_MC_DB_VERSION, '<')) {
         FChubMultiCurrency\Support\Migrations::run();
         update_option('fchub_mc_db_version', FCHUB_MC_DB_VERSION);
-    }
 
-    // Restore a missing schedule only when a remote provider was explicitly saved.
-    $optionStore = new FChubMultiCurrency\Storage\OptionStore();
-    $optionStore->ensureExplicitRateProvider();
-    FChubMultiCurrency\Support\RateSchedule::sync($optionStore);
+        $optionStore = new FChubMultiCurrency\Storage\OptionStore();
+        $optionStore->ensureExplicitRateProvider();
+        FChubMultiCurrency\Support\RateSchedule::sync($optionStore);
 
-    // Retention runs on its own daily schedule: the refresh cron only exists
-    // for remote providers, and a manual-rate store still accumulates event
-    // log rows it must eventually shed.
-    if (!wp_next_scheduled('fchub_mc_daily_maintenance')) {
-        wp_schedule_event(time(), 'daily', 'fchub_mc_daily_maintenance');
+        if (!wp_next_scheduled('fchub_mc_daily_maintenance')) {
+            wp_schedule_event(time(), 'daily', 'fchub_mc_daily_maintenance');
+        }
     }
 
     FChubMultiCurrency\Bootstrap\Plugin::boot();
 }, 3);
+
+/**
+ * Reconcile provider consent and cron schedules in wp-admin instead of on every
+ * frontend request.
+ */
+add_action('admin_init', function () {
+    if (!defined('FLUENTCART_VERSION')) {
+        return;
+    }
+
+    $optionStore = new FChubMultiCurrency\Storage\OptionStore();
+    $optionStore->ensureExplicitRateProvider();
+    FChubMultiCurrency\Support\RateSchedule::sync($optionStore);
+
+    if (!wp_next_scheduled('fchub_mc_daily_maintenance')) {
+        wp_schedule_event(time(), 'daily', 'fchub_mc_daily_maintenance');
+    }
+});
 
 /**
  * Cron: prune plugin-owned tables to their retention window.

@@ -149,7 +149,8 @@ describe("switching currency", () => {
 
 		assert.deepEqual(run.applied, ["EUR"]);
 		assert.equal(run.errorsShown.length, 0);
-		assert.match(run.warnings.join(" "), /not stored/);
+		assert.match(run.warnings.join(" "), /not stored: nope/);
+		assert.doesNotMatch(run.warnings.join(" "), /readMessage/);
 	});
 
 	it("keeps a correct switch when the network is gone entirely", async () => {

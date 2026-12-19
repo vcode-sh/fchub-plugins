@@ -418,6 +418,79 @@ if (!function_exists('get_current_user_id')) {
     }
 }
 
+if (!function_exists('get_current_blog_id')) {
+    function get_current_blog_id()
+    {
+        return $GLOBALS['wp_mock_current_blog_id'] ?? 1;
+    }
+}
+
+if (!function_exists('is_user_logged_in')) {
+    function is_user_logged_in()
+    {
+        return get_current_user_id() > 0;
+    }
+}
+
+if (!function_exists('get_user_meta')) {
+    function get_user_meta($user_id, $key = '', $single = false)
+    {
+        if ($key === '') {
+            return $GLOBALS['wp_mock_user_meta'][$user_id] ?? [];
+        }
+        $exists = isset($GLOBALS['wp_mock_user_meta'][$user_id][$key]);
+        if (!$exists) {
+            return $single ? '' : [];
+        }
+        $val = $GLOBALS['wp_mock_user_meta'][$user_id][$key];
+        return $single ? $val : [$val];
+    }
+}
+
+if (!function_exists('update_user_meta')) {
+    function update_user_meta($user_id, $meta_key, $meta_value, $prev_value = '')
+    {
+        $GLOBALS['wp_mock_user_meta'][$user_id][$meta_key] = $meta_value;
+        return true;
+    }
+}
+
+if (!function_exists('delete_user_meta')) {
+    function delete_user_meta($user_id, $meta_key, $meta_value = '')
+    {
+        unset($GLOBALS['wp_mock_user_meta'][$user_id][$meta_key]);
+        return true;
+    }
+}
+
+if (!function_exists('get_bloginfo')) {
+    function get_bloginfo($show = '', $filter = 'raw')
+    {
+        return $GLOBALS['wp_mock_bloginfo'][$show] ?? 'Test Store';
+    }
+}
+
+if (!function_exists('get_permalink')) {
+    function get_permalink($post = 0, $leavename = false)
+    {
+        $id = is_object($post) ? ($post->ID ?? 0) : (int) $post;
+        return $id > 0 ? 'http://localhost/?p=' . $id : false;
+    }
+}
+
+if (!function_exists('wp_mail')) {
+    function wp_mail($to, $subject, $message, $headers = '', $attachments = [])
+    {
+        $GLOBALS['wp_mock_mails'][] = [
+            'to'      => $to,
+            'subject' => $subject,
+            'message' => $message,
+            'headers' => $headers,
+        ];
+        return true;
+    }
+}
+
 if (!function_exists('current_user_can')) {
     function current_user_can($capability, ...$args)
     {
@@ -711,6 +784,8 @@ if (!class_exists('WP_REST_Response')) {
     {
         private $data;
         private int $status;
+        /** @var array<string, string> */
+        private array $headers = [];
 
         public function __construct($data = null, int $status = 200)
         {
@@ -726,6 +801,21 @@ if (!class_exists('WP_REST_Response')) {
         public function get_status(): int
         {
             return $this->status;
+        }
+
+        public function header(string $key, string $value, bool $replace = true): void
+        {
+            if (!$replace && isset($this->headers[$key])) {
+                $this->headers[$key] .= ', ' . $value;
+            } else {
+                $this->headers[$key] = $value;
+            }
+        }
+
+        /** @return array<string, string> */
+        public function get_headers(): array
+        {
+            return $this->headers;
         }
     }
 }

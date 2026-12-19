@@ -202,4 +202,80 @@ class WishlistServiceTest extends TestCase
 
         $this->assertSame($expected, $this->service->getMostWishlisted(10));
     }
+
+    #[Test]
+    public function testScriptDataWithholdsNonceForGuestsAndEmitsForLoggedInUsers(): void
+    {
+        $this->setCurrentUserId(0);
+        $guestData = \FChubWishlist\Frontend\Assets\ScriptData::build();
+        $this->assertSame('', $guestData['nonce']);
+
+        $this->setCurrentUserId(42);
+        $userData = \FChubWishlist\Frontend\Assets\ScriptData::build();
+        $this->assertNotSame('', $userData['nonce']);
+    }
+
+    #[Test]
+    public function testAddAllToCartValidatesFromJoinedFieldsWithoutPerItemQueries(): void
+    {
+        $repo = $this->createStub(WishlistItemRepository::class);
+        $repo->method('getItemsWithProductData')->willReturn([
+            [
+                'product_id'     => 10,
+                'variant_id'     => 100,
+                'product_title'  => 'Available Item',
+                'product_status' => 'publish',
+                'product_type'   => 'fluent-products',
+                'variant_status' => 'active',
+            ],
+            [
+                'product_id'     => 11,
+                'variant_id'     => 101,
+                'product_title'  => 'Draft Item',
+                'product_status' => 'draft',
+                'product_type'   => 'fluent-products',
+                'variant_status' => 'active',
+            ],
+            [
+                'product_id'     => 12,
+                'variant_id'     => 102,
+                'product_title'  => 'Inactive Variant Item',
+                'product_status' => 'publish',
+                'product_type'   => 'fluent-products',
+                'variant_status' => 'inactive',
+            ],
+        ]);
+
+        $GLOBALS['wpdb']->resetQueries();
+        $result = (new AddAllToCartAction($repo))->execute(1);
+
+        $this->assertSame([], $GLOBALS['wpdb']->queries);
+        $this->assertCount(1, $result['items']);
+        $this->assertSame(100, $result['items'][0]['variant_id']);
+        $this->assertCount(2, $result['failed']);
+    }
+
+    #[Test]
+    public function testDashboardWidgetPointsToSettingsWishlistRoute(): void
+    {
+        $this->setWpdbMockVar('5');
+        $stats = \FChubWishlist\Integration\DashboardWidget::addStatCard([]);
+
+        $this->assertCount(1, $stats);
+        $this->assertStringEndsWith('admin.php?page=fluent-cart#/settings/wishlist', $stats[0]['url']);
+    }
+
+    #[Test]
+    public function testHooksGetSettingsIsIsolatedPerMultisiteBlog(): void
+    {
+        $GLOBALS['wp_mock_current_blog_id'] = 1;
+        $GLOBALS['wp_options']['fchub_wishlist_settings'] = ['enabled' => 'yes'];
+        \FChubWishlist\Support\Hooks::resetCache();
+        $this->assertTrue(\FChubWishlist\Support\Hooks::isEnabled());
+
+        // Switch to blog 2 with a different option value without calling resetCache().
+        $GLOBALS['wp_mock_current_blog_id'] = 2;
+        $GLOBALS['wp_options']['fchub_wishlist_settings'] = ['enabled' => 'no'];
+        $this->assertFalse(\FChubWishlist\Support\Hooks::isEnabled());
+    }
 }

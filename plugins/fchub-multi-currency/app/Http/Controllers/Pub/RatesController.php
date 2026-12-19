@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace FChubMultiCurrency\Http\Controllers\Pub;
 
+use FChubMultiCurrency\Domain\Services\ExchangeRateService;
 use FChubMultiCurrency\Domain\ValueObjects\SelectableCurrencyCodes;
 use FChubMultiCurrency\Storage\ExchangeRateRepository;
 use FChubMultiCurrency\Storage\OptionStore;
+use FChubMultiCurrency\Storage\RatesCacheStore;
 
 defined('ABSPATH') || exit;
 
@@ -18,8 +20,8 @@ final class RatesController
         $settings = $optionStore->all();
         $baseCurrency = $settings['base_currency'] ?? 'USD';
 
-        $repository = new ExchangeRateRepository();
-        $rates = $repository->findAllLatest($baseCurrency);
+        $rateService = new ExchangeRateService(new ExchangeRateRepository(), new RatesCacheStore());
+        $rates = $rateService->getAllLatest($baseCurrency);
         $quoteCurrencies = SelectableCurrencyCodes::fromSettings($settings)->quoteCurrencies();
 
         $formatted = [];
@@ -37,11 +39,14 @@ final class RatesController
             ];
         }
 
-        return new \WP_REST_Response([
+        $response = new \WP_REST_Response([
             'data' => [
                 'base_currency' => $baseCurrency,
                 'rates'         => $formatted,
             ],
         ]);
+        $response->header('Cache-Control', 'public, max-age=300');
+
+        return $response;
     }
 }

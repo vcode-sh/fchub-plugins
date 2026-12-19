@@ -157,5 +157,24 @@ class StatusControllerTest extends TestCase
         $this->assertTrue($data['success']);
         $this->assertArrayHasKey('items', $data['data']);
         $this->assertArrayHasKey('count', $data['data']);
+        $this->assertSame('no-store, private', $response->get_headers()['Cache-Control'] ?? null);
+    }
+
+    #[Test]
+    public function testItemsSetsNoStoreHeaderAndShortCircuitsWhenWishlistIsEmpty(): void
+    {
+        $this->setCurrentUserId(42);
+        $this->setWpdbMockRow($this->createMockWishlist([
+            'id'         => 1,
+            'user_id'    => 42,
+            'item_count' => 0,
+        ]));
+        $GLOBALS['wpdb']->resetQueries();
+
+        $response = \FChubWishlist\Http\Controllers\Pub\StatusController::items(new \WP_REST_Request('GET', '/items'));
+
+        $this->assertSame('no-store, private', $response->get_headers()['Cache-Control'] ?? null);
+        $this->assertSame([], $response->get_data()['data']['items']);
+        $this->assertStringNotContainsString('fchub_wishlist_items', implode(' ', $GLOBALS['wpdb']->queries));
     }
 }

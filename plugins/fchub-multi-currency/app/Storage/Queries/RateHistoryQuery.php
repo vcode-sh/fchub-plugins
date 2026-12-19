@@ -44,10 +44,29 @@ final class RateHistoryQuery
 
         $cutoff = gmdate('Y-m-d H:i:s', time() - ($days * DAY_IN_SECONDS));
 
+        // Preserve the latest row per (base_currency, quote_currency) so manual
+        // and last-known fallback rates are never wiped out by retention.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- This bounded custom-table retention write has no WordPress CRUD equivalent and no query cache.
         return (int) $wpdb->query(
             $wpdb->prepare(
-                "DELETE FROM %i WHERE fetched_at < %s",
+                "DELETE rh FROM %i rh
+                LEFT JOIN (
+                    SELECT MAX(latest.id) AS id
+                    FROM %i latest
+                    INNER JOIN (
+                        SELECT base_currency, quote_currency, MAX(fetched_at) AS max_fetched_at
+                        FROM %i
+                        GROUP BY base_currency, quote_currency
+                    ) grouped
+                        ON latest.base_currency = grouped.base_currency
+                        AND latest.quote_currency = grouped.quote_currency
+                        AND latest.fetched_at = grouped.max_fetched_at
+                    GROUP BY latest.base_currency, latest.quote_currency
+                ) keep_rows ON rh.id = keep_rows.id
+                WHERE rh.fetched_at < %s
+                  AND keep_rows.id IS NULL",
+                $table,
+                $table,
                 $table,
                 $cutoff,
             ),

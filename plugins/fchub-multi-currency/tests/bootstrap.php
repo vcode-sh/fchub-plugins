@@ -1050,6 +1050,13 @@ if (!function_exists('restore_current_blog')) {
     }
 }
 
+if (!function_exists('get_current_blog_id')) {
+    function get_current_blog_id()
+    {
+        return $GLOBALS['wp_mock_current_blog_id'] ?? 1;
+    }
+}
+
 // Include FluentCRM stubs
 require_once __DIR__ . '/stubs/fluentcrm-stubs.php';
 require_once __DIR__ . '/stubs/fluentcart-stubs.php';

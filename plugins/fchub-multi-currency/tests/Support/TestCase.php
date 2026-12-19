@@ -71,9 +71,12 @@ abstract class TestCase extends BaseTestCase
         $GLOBALS['wp_send_json_data'] = null;
         $GLOBALS['wp_send_json_status'] = null;
 
-        // Reset CurrencyContextService singleton and the memoised resolver chain
+        // Reset CurrencyContextService singleton, memoised resolver chain, and per-request caches
         \FChubMultiCurrency\Domain\Services\CurrencyContextService::reset();
         \FChubMultiCurrency\Domain\Services\CurrencyResolution::resetChain();
+        \FChubMultiCurrency\Frontend\CurrencySwitcherRenderer::resetInstanceCounter();
+        \FChubMultiCurrency\Integration\PublicPriceApi::resetOrderCache();
+        \FChubMultiCurrency\Integration\FluentCrmSmartCodes::resetCache();
         \FluentCart\Api\CurrencySettings::resetMock();
 
         $_GET = [];
@@ -101,6 +104,7 @@ abstract class TestCase extends BaseTestCase
     {
         \FChubMultiCurrency\Domain\Services\CurrencyResolution::resetChain();
         \FChubMultiCurrency\Domain\Services\CurrencyContextService::reset();
+        \FChubMultiCurrency\Frontend\CurrencySwitcherRenderer::resetInstanceCounter();
     }
 
     protected function setCurrentUserId(int $userId): void

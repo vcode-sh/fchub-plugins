@@ -91,9 +91,8 @@ final class FrontendModule implements ModuleContract
      * optimizer may defer or strip, because every one of them keys off a class
      * the runtime adds rather than one the document ships.
      */
-    private static function enqueueCriticalStyles(): void
+    private static function addCriticalInlineStyles(): void
     {
-        wp_enqueue_style('fchub-mc-critical');
         wp_add_inline_style(
             'fchub-mc-critical',
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin asset, not a remote URL; wp_remote_get does not apply.
@@ -123,12 +122,13 @@ final class FrontendModule implements ModuleContract
                 // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin asset, not a remote URL; wp_remote_get does not apply.
                 (string) @file_get_contents(FCHUB_MC_PATH . 'assets/js/currency-bootstrap.js'),
             );
+            self::addCriticalInlineStyles();
             self::$contextAssetConfigured = true;
         }
 
         wp_enqueue_script('fchub-mc-bootstrap');
         wp_enqueue_script('fchub-mc-context');
-        self::enqueueCriticalStyles();
+        wp_enqueue_style('fchub-mc-critical');
     }
 
     /**

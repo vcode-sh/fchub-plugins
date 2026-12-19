@@ -121,6 +121,11 @@ class WishlistService
         return $this->context->getOrCreateForGuest($sessionHash);
     }
 
+    public function findWishlist(): ?array
+    {
+        return $this->context->findCurrent();
+    }
+
     public function resolveWishlist(): ?array
     {
         return $this->context->resolve();

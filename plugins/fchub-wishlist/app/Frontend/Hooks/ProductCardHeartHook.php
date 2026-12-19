@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace FChubWishlist\Frontend\Hooks;
 
-use FChubWishlist\Support\Constants;
+use FChubWishlist\Support\Hooks;
 
 defined('ABSPATH') || exit;
 
@@ -25,7 +25,11 @@ final class ProductCardHeartHook
      */
     public static function render(array $args): void
     {
-        $settings = wp_parse_args(get_option(Constants::OPTION_SETTINGS, []), Constants::DEFAULT_SETTINGS);
+        if (!Hooks::isEnabled()) {
+            return;
+        }
+
+        $settings = Hooks::getSettings();
 
         if (($settings['show_on_product_cards'] ?? 'yes') !== 'yes') {
             return;

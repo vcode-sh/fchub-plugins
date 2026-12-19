@@ -43,7 +43,20 @@
 		},
 
 		has: function (productId, variantId) {
-			return _items.has(this._key(productId, variantId));
+			if (_items.has(this._key(productId, variantId))) {
+				return true;
+			}
+			if (!variantId) {
+				var prefix = productId + "-";
+				var matched = false;
+				_items.forEach(function (_val, key) {
+					if (key.indexOf(prefix) === 0) {
+						matched = true;
+					}
+				});
+				return matched;
+			}
+			return false;
 		},
 
 		add: function (productId, variantId) {
@@ -53,6 +66,34 @@
 
 		remove: function (productId, variantId) {
 			_items.delete(this._key(productId, variantId));
+			this._syncDom();
+		},
+
+		removeOneForProduct: function (productId) {
+			var exactKey = this._key(productId, 0);
+			if (_items.has(exactKey)) {
+				_items.delete(exactKey);
+			} else {
+				var prefix = productId + "-";
+				var targetKey = null;
+				_items.forEach(function (_val, key) {
+					if (targetKey === null && key.indexOf(prefix) === 0) {
+						targetKey = key;
+					}
+				});
+				if (targetKey !== null) {
+					_items.delete(targetKey);
+				}
+			}
+			this._syncDom();
+		},
+
+		snapshot: function () {
+			return new Map(_items);
+		},
+
+		restore: function (snapshot) {
+			_items = new Map(snapshot);
 			this._syncDom();
 		},
 
@@ -141,6 +182,7 @@
 				method: "GET",
 				headers: this._headers(),
 				credentials: "same-origin",
+				cache: "no-store",
 			}).then(this._handleResponse);
 		},
 
@@ -260,10 +302,15 @@
 		},
 
 		_toggle: function (productId, variantId) {
+			var previousState = UiState.snapshot();
 			var wasActive = UiState.has(productId, variantId);
 
 			if (wasActive) {
-				UiState.remove(productId, variantId);
+				if (variantId > 0) {
+					UiState.remove(productId, variantId);
+				} else {
+					UiState.removeOneForProduct(productId);
+				}
 			} else {
 				UiState.add(productId, variantId);
 			}
@@ -272,16 +319,25 @@
 			ApiClient.toggle(productId, variantId)
 				.then(function (res) {
 					var data = res.data || res;
+					var resolvedVariantId =
+						data.item && data.item.variant_id != null
+							? parseInt(data.item.variant_id, 10)
+							: data.variant_id != null
+								? parseInt(data.variant_id, 10)
+								: variantId;
+
+					UiState.restore(previousState);
+					if (data.action === "added") {
+						UiState.add(productId, resolvedVariantId);
+					} else if (data.action === "removed") {
+						UiState.remove(productId, resolvedVariantId);
+					}
 					CounterSync.update(
 						data.count != null ? data.count : UiState.getCount(),
 					);
 				})
 				.catch(function (error) {
-					if (wasActive) {
-						UiState.add(productId, variantId);
-					} else {
-						UiState.remove(productId, variantId);
-					}
+					UiState.restore(previousState);
 					CounterSync.update(UiState.getCount());
 					_notifyError(error);
 				});
@@ -446,7 +502,7 @@
 
 	var VariantSync = {
 		init: function () {
-			document.addEventListener(
+			window.addEventListener(
 				"fluentCartSingleProductVariationChanged",
 				function (e) {
 					var detail = e.detail || {};
@@ -488,7 +544,7 @@
 				}
 			}
 
-			document.addEventListener(
+			window.addEventListener(
 				"fluentCartSingleProductModalOpened",
 				function (e) {
 					var detail = e.detail || {};

@@ -183,6 +183,19 @@ final class FrontendModuleTest extends TestCase
         $this->assertStringContainsString('visibility: hidden', $inline);
     }
 
+    #[Test]
+    public function testCriticalStylesAreAddedOnlyOncePerRequestAcrossMultipleSwitchers(): void
+    {
+        $this->setOption('fchub_mc_settings', $this->switcherSettings());
+        FrontendModule::registerAssets();
+
+        FrontendModule::enqueueProjectionAssets();
+        FrontendModule::ensureSwitcherAssetsEnqueued();
+        FrontendModule::ensureContextAssetEnqueued();
+
+        $this->assertCount(1, $GLOBALS['wp_inline_styles']['fchub-mc-critical'] ?? []);
+    }
+
     /**
      * One read of the rate table serves a whole page.
      *
@@ -279,6 +292,9 @@ final class FrontendModuleTest extends TestCase
     {
         $this->setOption('fchub_mc_settings', $this->switcherSettings());
         $this->setWpdbMockRow($this->rateRow());
+        $this->setWpdbMockResults([
+            ['base_currency' => 'EUR', 'quote_currency' => 'USD'] + $this->rateRow(),
+        ]);
         $this->resetResolvedContext();
 
         $config = FrontendModule::buildFrontendConfig();

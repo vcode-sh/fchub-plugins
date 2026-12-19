@@ -6,70 +6,75 @@
 var _items = new Map();
 
 var UiState = {
-    /**
-     * Load initial state from API response items.
-     *
-     * @param {Array<{product_id: number, variant_id: number}>} items
-     */
     load(items) {
         _items.clear();
-        if (!items || !items.length) {
-            this._syncDom();
-            return;
-        }
-        for (var i = 0; i < items.length; i++) {
-            var key = this._key(items[i].product_id, items[i].variant_id);
-            _items.set(key, true);
+        if (items && items.length) {
+            for (var i = 0; i < items.length; i++) {
+                _items.set(this._key(items[i].product_id, items[i].variant_id), true);
+            }
         }
         this._syncDom();
     },
 
-    /**
-     * Check if a product+variant is in the wishlist.
-     *
-     * @param {number} productId
-     * @param {number} variantId
-     * @returns {boolean}
-     */
     has(productId, variantId) {
-        return _items.has(this._key(productId, variantId));
+        if (_items.has(this._key(productId, variantId))) {
+            return true;
+        }
+        if (!variantId) {
+            var prefix = productId + '-';
+            var matched = false;
+            _items.forEach(function (_val, key) {
+                if (key.indexOf(prefix) === 0) {
+                    matched = true;
+                }
+            });
+            return matched;
+        }
+        return false;
     },
 
-    /**
-     * Add a product+variant to state and update DOM.
-     *
-     * @param {number} productId
-     * @param {number} variantId
-     */
     add(productId, variantId) {
         _items.set(this._key(productId, variantId), true);
         this._syncDom();
     },
 
-    /**
-     * Remove a product+variant from state and update DOM.
-     *
-     * @param {number} productId
-     * @param {number} variantId
-     */
     remove(productId, variantId) {
         _items.delete(this._key(productId, variantId));
         this._syncDom();
     },
 
-    /**
-     * Get total item count.
-     *
-     * @returns {number}
-     */
+    removeOneForProduct(productId) {
+        var exactKey = this._key(productId, 0);
+        if (_items.has(exactKey)) {
+            _items.delete(exactKey);
+        } else {
+            var prefix = productId + '-';
+            var targetKey = null;
+            _items.forEach(function (_val, key) {
+                if (targetKey === null && key.indexOf(prefix) === 0) {
+                    targetKey = key;
+                }
+            });
+            if (targetKey !== null) {
+                _items.delete(targetKey);
+            }
+        }
+        this._syncDom();
+    },
+
+    snapshot() {
+        return new Map(_items);
+    },
+
+    restore(snapshot) {
+        _items = new Map(snapshot);
+        this._syncDom();
+    },
+
     getCount() {
         return _items.size;
     },
 
-    /**
-     * Sync DOM elements with current state.
-     * Adds/removes .is-active class on all toggle buttons.
-     */
     _syncDom() {
         var buttons = document.querySelectorAll('[data-fchub-wishlist-toggle]');
         for (var i = 0; i < buttons.length; i++) {
@@ -99,25 +104,14 @@ var UiState = {
         }
     },
 
-    /**
-     * Resolve add/remove labels from element attrs with localized fallback.
-     *
-     * @param {Element} btn
-     * @returns {{add: string, remove: string}}
-     */
     _labels(btn) {
         var i18n = (window.fchubWishlistVars && window.fchubWishlistVars.i18n) || {};
-        var addLabel = btn.getAttribute('data-label-add') || i18n.add || 'Add to Wishlist';
-        var removeLabel = btn.getAttribute('data-label-remove') || i18n.remove || 'Remove from Wishlist';
-
-        return { add: addLabel, remove: removeLabel };
+        return {
+            add: btn.getAttribute('data-label-add') || i18n.add || 'Add to Wishlist',
+            remove: btn.getAttribute('data-label-remove') || i18n.remove || 'Remove from Wishlist',
+        };
     },
 
-    /**
-     * @param {number} productId
-     * @param {number} variantId
-     * @returns {string}
-     */
     _key(productId, variantId) {
         return productId + '-' + (variantId || 0);
     },

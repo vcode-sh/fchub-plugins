@@ -88,9 +88,13 @@ class WishlistProfileSection
                 ? esc_html($item['variant_title'])
                 : '—';
 
-            $price = $item['price_at_addition'] > 0
-                ? number_format($item['price_at_addition'], 2)
-                : '—';
+            if ($item['price_at_addition'] > 0) {
+                $price = class_exists(\FluentCart\Api\CurrencySettings::class)
+                    ? wp_strip_all_tags((string) \FluentCart\Api\CurrencySettings::getPriceHtml($item['price_at_addition']))
+                    : number_format(((float) $item['price_at_addition']) / 100, 2);
+            } else {
+                $price = '—';
+            }
 
             $table->addRow([
                 'product' => $productTitle,

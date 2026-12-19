@@ -7,6 +7,7 @@ namespace FChubMultiCurrency\Blocks;
 use FChubMultiCurrency\Bootstrap\Modules\FrontendModule;
 use FChubMultiCurrency\Frontend\CurrencyContextPresenter;
 use FChubMultiCurrency\Frontend\CurrencySwitcherRenderer;
+use FChubMultiCurrency\Http\Controllers\Admin\CurrencyCatalogueController;
 use FChubMultiCurrency\Storage\OptionStore;
 
 defined('ABSPATH') || exit;
@@ -53,7 +54,9 @@ final class CurrencySelectorButtonsBlock
             $isActive = strtoupper($code) === strtoupper($current);
             $className = 'fchub-mc-selector-buttons__button' . ($isActive ? ' is-active' : '');
             $html .= '<button type="button" class="' . esc_attr($className) . '" data-value="' . esc_attr($code) . '">';
-            $html .= '<span class="fchub-mc-selector-buttons__flag">' . esc_html((string) ($currency['flag'] ?? '')) . '</span>';
+            $html .= '<span class="fchub-mc-selector-buttons__flag">'
+                . CurrencyCatalogueController::codeToFlagImg($code)
+                . '</span>';
             $html .= '<span class="fchub-mc-selector-buttons__label">' . esc_html($code) . '</span>';
             $html .= '</button>';
         }

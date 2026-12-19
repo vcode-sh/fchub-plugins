@@ -67,11 +67,16 @@ var ToggleHandler = {
      * @param {number} variantId
      */
     _toggle: function (productId, variantId) {
+        var previousState = UiState.snapshot();
         var wasActive = UiState.has(productId, variantId);
 
-        // Optimistic update
+        // Optimistic update (never wipe sibling variants when variantId is 0)
         if (wasActive) {
-            UiState.remove(productId, variantId);
+            if (variantId > 0) {
+                UiState.remove(productId, variantId);
+            } else {
+                UiState.removeOneForProduct(productId);
+            }
         } else {
             UiState.add(productId, variantId);
         }
@@ -80,15 +85,20 @@ var ToggleHandler = {
         ApiClient.toggle(productId, variantId)
             .then(function (res) {
                 var data = res.data || res;
+                var resolvedVariantId = data.item && data.item.variant_id != null
+                    ? parseInt(data.item.variant_id, 10)
+                    : (data.variant_id != null ? parseInt(data.variant_id, 10) : variantId);
+
+                UiState.restore(previousState);
+                if (data.action === 'added') {
+                    UiState.add(productId, resolvedVariantId);
+                } else if (data.action === 'removed') {
+                    UiState.remove(productId, resolvedVariantId);
+                }
                 CounterSync.update(data.count != null ? data.count : UiState.getCount());
             })
             .catch(function (error) {
-                // Rollback on error
-                if (wasActive) {
-                    UiState.add(productId, variantId);
-                } else {
-                    UiState.remove(productId, variantId);
-                }
+                UiState.restore(previousState);
                 CounterSync.update(UiState.getCount());
                 notifyError(error);
             });

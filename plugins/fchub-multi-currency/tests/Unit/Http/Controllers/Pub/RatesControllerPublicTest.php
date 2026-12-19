@@ -110,5 +110,34 @@ final class RatesControllerPublicTest extends TestCase
         $rates = $response->get_data()['data']['rates'];
 
         $this->assertSame(['EUR'], array_column($rates, 'quote_currency'));
+        $this->assertSame('public, max-age=300', $response->get_headers()['Cache-Control'] ?? null);
+    }
+
+    #[Test]
+    public function testPublicRatesEndpointUsesBaseRateCacheOnSubsequentRequests(): void
+    {
+        $this->setOption('fchub_mc_settings', [
+            'base_currency' => 'USD',
+            'display_currencies' => [['code' => 'EUR']],
+        ]);
+        $this->setWpdbMockResults([[
+            'base_currency'  => 'USD',
+            'quote_currency' => 'EUR',
+            'rate'           => '0.92000000',
+            'provider'       => 'ecb',
+            'fetched_at'     => '2026-08-16 10:00:00',
+        ]]);
+
+        $controller = new RatesController();
+        $GLOBALS['wpdb']->resetQueries();
+        $controller->index(new \WP_REST_Request('GET', '/'));
+        $firstCount = count($GLOBALS['wpdb']->queries);
+
+        $GLOBALS['wpdb']->resetQueries();
+        $second = $controller->index(new \WP_REST_Request('GET', '/'));
+
+        $this->assertGreaterThan(0, $firstCount);
+        $this->assertSame([], $GLOBALS['wpdb']->queries);
+        $this->assertSame(['EUR'], array_column($second->get_data()['data']['rates'], 'quote_currency'));
     }
 }

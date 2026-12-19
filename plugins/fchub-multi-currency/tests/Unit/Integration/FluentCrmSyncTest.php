@@ -194,4 +194,40 @@ final class FluentCrmSyncTest extends TestCase
         $this->assertNotEmpty($currencyUpdate, 'Expected custom order currency field key from OptionStore.');
         $this->assertNotEmpty($rateUpdate, 'Expected custom FX rate field key from OptionStore.');
     }
+
+    #[Test]
+    public function testOnOrderPaidResetsFxRateOnBaseCurrencyOrderInSingleSyncCall(): void
+    {
+        $syncCalls = [];
+        $contact = new class ($syncCalls) {
+            /** @var array<int, array<string, mixed>> */
+            public array $calls;
+
+            public function __construct(array &$calls)
+            {
+                $this->calls = &$calls;
+            }
+
+            public function syncCustomFieldValues(array $fields, bool $detachAll = true): void
+            {
+                $this->calls[] = $fields;
+            }
+        };
+        $GLOBALS['fluentcrm_mock_contact'] = $contact;
+
+        $order = new class {
+            public ?object $customer;
+            private array $meta = ['_fchub_mc_display_currency' => 'USD'];
+            public function __construct() { $this->customer = (object) ['user_id' => 1]; }
+            public function getMeta(string $key) { return $this->meta[$key] ?? null; }
+        };
+
+        FluentCrmSync::onOrderPaid($order);
+
+        $this->assertCount(1, $syncCalls);
+        $this->assertSame([
+            'last_order_display_currency' => 'USD',
+            'last_order_fx_rate'          => '1',
+        ], $syncCalls[0]);
+    }
 }

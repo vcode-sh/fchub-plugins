@@ -69,6 +69,7 @@ const ApiClient = {
             method: 'GET',
             headers: this._headers(),
             credentials: 'same-origin',
+            cache: 'no-store',
         }).then(this._handleResponse);
     },
 

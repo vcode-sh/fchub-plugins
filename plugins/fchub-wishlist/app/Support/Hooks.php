@@ -8,14 +8,27 @@ defined('ABSPATH') || exit;
 
 final class Hooks
 {
+    /** @var array<int, array<string, mixed>> */
+    private static array $settingsCache = [];
+
+    private static bool $invalidationHooked = false;
+
+    /**
+     * Clear the per-request settings memoization cache.
+     */
+    public static function resetCache(): void
+    {
+        self::$settingsCache = [];
+    }
+
     /**
      * Get a setting value with fallback to defaults.
      */
     public static function getSetting(string $key, mixed $default = null): mixed
     {
-        $settings = get_option(Constants::OPTION_SETTINGS, []);
+        $settings = self::getSettings();
 
-        if (isset($settings[$key])) {
+        if (array_key_exists($key, $settings)) {
             return $settings[$key];
         }
 
@@ -23,14 +36,37 @@ final class Hooks
     }
 
     /**
-     * Get all settings merged with defaults.
+     * Get all settings merged with defaults (memoised per blog per request).
      *
      * @return array<string, mixed>
      */
     public static function getSettings(): array
     {
-        $settings = get_option(Constants::OPTION_SETTINGS, []);
-        return array_merge(Constants::DEFAULT_SETTINGS, $settings);
+        self::registerInvalidationHooks();
+        $blogId = function_exists('get_current_blog_id') ? (int) get_current_blog_id() : 0;
+
+        if (!isset(self::$settingsCache[$blogId])) {
+            $settings = get_option(Constants::OPTION_SETTINGS, []);
+            self::$settingsCache[$blogId] = array_merge(
+                Constants::DEFAULT_SETTINGS,
+                is_array($settings) ? $settings : []
+            );
+        }
+
+        return self::$settingsCache[$blogId];
+    }
+
+    private static function registerInvalidationHooks(): void
+    {
+        if (self::$invalidationHooked) {
+            return;
+        }
+
+        self::$invalidationHooked = true;
+        $option = Constants::OPTION_SETTINGS;
+        add_action("update_option_{$option}", [self::class, 'resetCache']);
+        add_action("add_option_{$option}", [self::class, 'resetCache']);
+        add_action("delete_option_{$option}", [self::class, 'resetCache']);
     }
 
     /**

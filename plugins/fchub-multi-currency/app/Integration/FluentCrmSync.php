@@ -98,15 +98,20 @@ final class FluentCrmSync
 
             $displayCurrency = $order->getMeta('_fchub_mc_display_currency');
             $rate = $order->getMeta('_fchub_mc_rate');
+            $fields = [];
 
             if ($displayCurrency) {
                 $fieldKey = $settings['fluentcrm_field_last_order'] ?? 'last_order_display_currency';
-                $contact->syncCustomFieldValues([$fieldKey => $displayCurrency], false);
+                $rateFieldKey = $settings['fluentcrm_field_last_rate'] ?? 'last_order_fx_rate';
+                $fields[$fieldKey] = $displayCurrency;
+                $fields[$rateFieldKey] = $rate ?: '1';
+            } elseif ($rate) {
+                $rateFieldKey = $settings['fluentcrm_field_last_rate'] ?? 'last_order_fx_rate';
+                $fields[$rateFieldKey] = $rate;
             }
 
-            if ($rate) {
-                $rateFieldKey = $settings['fluentcrm_field_last_rate'] ?? 'last_order_fx_rate';
-                $contact->syncCustomFieldValues([$rateFieldKey => $rate], false);
+            if ($fields !== []) {
+                $contact->syncCustomFieldValues($fields, false);
             }
         } catch (\Throwable $e) {
             Logger::error('FluentCRM sync failed on order paid', [

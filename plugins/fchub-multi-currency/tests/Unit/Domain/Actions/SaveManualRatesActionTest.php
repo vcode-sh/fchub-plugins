@@ -56,8 +56,8 @@ final class SaveManualRatesActionTest extends TestCase
         $this->assertStringContainsString("'EUR', 'GBP', '0.86000000', 'manual'", $queries[0]);
 
         $cache = $GLOBALS['wp_cache_store']['fchub_mc_rates'] ?? [];
-        $this->assertSame('1.12345678', $cache['EUR_USD']['rate']);
-        $this->assertSame('0.86000000', $cache['EUR_GBP']['rate']);
+        $this->assertSame('1.12345678', $cache['pair:EUR_USD']['rate']);
+        $this->assertSame('0.86000000', $cache['pair:EUR_GBP']['rate']);
 
         $events = $this->getActionsFired('fchub_mc/rates_refreshed');
         $this->assertCount(1, $events);

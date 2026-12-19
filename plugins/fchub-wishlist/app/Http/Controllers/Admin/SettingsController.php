@@ -6,6 +6,7 @@ namespace FChubWishlist\Http\Controllers\Admin;
 
 use FChubWishlist\Http\Requests\SettingsRequest;
 use FChubWishlist\Support\Constants;
+use FChubWishlist\Support\Hooks;
 
 defined('ABSPATH') || exit;
 
@@ -38,6 +39,7 @@ final class SettingsController
         }
 
         update_option(Constants::OPTION_SETTINGS, $settings);
+        Hooks::resetCache();
 
         return new \WP_REST_Response([
             'success' => true,

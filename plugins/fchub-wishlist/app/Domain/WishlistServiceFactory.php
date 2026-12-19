@@ -29,9 +29,9 @@ final class WishlistServiceFactory
         $wishlistRules = new WishlistRules($items);
 
         $addItem = new AddItemAction($items, $wishlists, $productRules, $wishlistRules, $variantResolver);
-        $removeItem = new RemoveItemAction($items, $wishlists);
-        $toggleItem = new ToggleItemAction($addItem, $removeItem, $wishlists);
-        $addAllToCart = new AddAllToCartAction($items, $productRules);
+        $removeItem = new RemoveItemAction($items, $wishlists, $variantResolver);
+        $toggleItem = new ToggleItemAction($addItem, $removeItem, $wishlists, $variantResolver, $items);
+        $addAllToCart = new AddAllToCartAction($items);
 
         return new WishlistService($addItem, $removeItem, $toggleItem, $addAllToCart, $context, $wishlists, $items);
     }

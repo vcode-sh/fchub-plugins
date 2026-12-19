@@ -21,7 +21,7 @@ final class ScriptData
 
         return [
             'restUrl' => esc_url_raw(rest_url(Constants::REST_NAMESPACE . '/')),
-            'nonce'   => wp_create_nonce('wp_rest'),
+            'nonce'   => is_user_logged_in() ? wp_create_nonce('wp_rest') : '',
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'cartAjax' => [
                 'action'          => (string) apply_filters('fchub_wishlist/cart_ajax_action', 'fluent_cart_checkout_routes'),

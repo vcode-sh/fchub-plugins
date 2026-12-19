@@ -206,6 +206,11 @@
 		return persistPreference(code);
 	}
 
+	function readMessage(payload) {
+		if (!payload || typeof payload !== "object") return "";
+		return payload.data?.message || payload.message || "";
+	}
+
 	/** Fire-and-forget: the visitor is already looking at the right prices. */
 	function persistPreference(currencyCode) {
 		const headers = { "Content-Type": "application/json" };
@@ -223,7 +228,7 @@
 			.then((response) => (response.ok ? null : response.json().catch(() => null)))
 			.then((payload) => {
 				if (payload === null) return;
-				console.warn("[fchub-mc] Currency preference not stored:", readMessage(payload, 0));
+				console.warn("[fchub-mc] Currency preference not stored:", readMessage(payload));
 			})
 			.catch((error) => {
 				console.warn("[fchub-mc] Currency preference not stored:", error?.message || "");
@@ -605,7 +610,7 @@
 					applyDropdownFit();
 				}
 			},
-			true,
+			{ capture: true, passive: true },
 		);
 	}
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FChubWishlist\Frontend\Assets;
 
+use FChubWishlist\Support\Hooks;
+
 defined('ABSPATH') || exit;
 
 final class AssetLoader
@@ -24,7 +26,7 @@ final class AssetLoader
      */
     public static function forceEnqueue(): void
     {
-        if (is_admin()) {
+        if (is_admin() || !Hooks::isEnabled()) {
             return;
         }
 
@@ -57,7 +59,7 @@ final class AssetLoader
 
     private static function shouldLoad(): bool
     {
-        if (is_admin()) {
+        if (is_admin() || !Hooks::isEnabled()) {
             return false;
         }
 

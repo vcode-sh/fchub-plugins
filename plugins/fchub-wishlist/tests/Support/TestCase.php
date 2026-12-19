@@ -24,6 +24,12 @@ abstract class TestCase extends BaseTestCase
         $GLOBALS['wp_transients'] = [];
         $GLOBALS['wp_mock_is_admin'] = false;
         $GLOBALS['wp_mock_cookies'] = [];
+        $GLOBALS['wp_mock_user_meta'] = [];
+        $GLOBALS['wp_mock_bloginfo'] = [];
+        $GLOBALS['wp_mock_mails'] = [];
+        $GLOBALS['wp_mock_current_blog_id'] = 1;
+        \FChubWishlist\Support\Hooks::resetCache();
+        \FChubWishlist\Http\Controllers\Pub\WishlistMutationGuard::resetCache();
 
         // Reset wpdb mock state
         $GLOBALS['wpdb_mock_results'] = [];
@@ -54,6 +60,7 @@ abstract class TestCase extends BaseTestCase
     protected function setOption(string $key, $value): void
     {
         $GLOBALS['wp_options'][$key] = $value;
+        \FChubWishlist\Support\Hooks::resetCache();
     }
 
     protected function setUserCapability(int $userId, string $capability, bool $value = true): void

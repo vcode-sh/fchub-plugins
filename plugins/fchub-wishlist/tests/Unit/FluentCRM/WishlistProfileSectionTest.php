@@ -149,4 +149,45 @@ class WishlistProfileSectionTest extends TestCase
         $this->assertStringContainsString('<table>', $result['content_html']);
         $this->assertStringContainsString('Widget Pro', $result['content_html']);
     }
+
+    #[Test]
+    public function testGetSectionFormatsMinorUnitPricesCorrectly(): void
+    {
+        $subscriber = new Subscriber();
+        $subscriber->user_id = 42;
+
+        $this->setWpdbMockRow([
+            'id'           => '1',
+            'user_id'      => '42',
+            'customer_id'  => null,
+            'session_hash' => null,
+            'title'        => 'Wishlist',
+            'item_count'   => '1',
+            'created_at'   => '2025-01-01 00:00:00',
+            'updated_at'   => '2025-02-15 10:00:00',
+        ]);
+        $this->setWpdbMockResults([
+            [
+                'id'                => '10',
+                'wishlist_id'       => '1',
+                'product_id'        => '100',
+                'variant_id'        => '200',
+                'price_at_addition' => '2999',
+                'note'              => null,
+                'created_at'        => '2025-01-15 10:30:00',
+                'product_title'     => 'Minor Unit Product',
+                'product_status'    => 'publish',
+                'product_slug'      => 'minor-unit-product',
+                'variant_title'     => 'Default',
+                'current_price'     => '2999',
+                'variant_status'    => 'active',
+                'variant_sku'       => 'MUP-1',
+            ],
+        ]);
+
+        $result = $this->section->getSection([], $subscriber);
+
+        $this->assertStringContainsString('29.99', $result['content_html']);
+        $this->assertStringNotContainsString('2,999.00', $result['content_html']);
+    }
 }

@@ -12,7 +12,8 @@
 defined('ABSPATH') || exit;
 ?>
 <div class="fchub-wishlist-add-wrap">
-    <button class="fchub-wishlist-add-button"
+    <button type="button"
+            class="fchub-wishlist-add-button"
             data-fchub-wishlist-toggle
             data-product-id="<?php echo esc_attr((string) $productId); ?>"
             data-variant-id="<?php echo esc_attr((string) $defaultVariantId); ?>"

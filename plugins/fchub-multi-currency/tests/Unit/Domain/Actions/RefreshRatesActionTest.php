@@ -79,6 +79,38 @@ final class RefreshRatesActionTest extends TestCase
         $this->assertSame(['USD', 2], $events[0]['args']);
     }
 
+    #[Test]
+    public function testSmallFloatRatesBelowOneTenThousandthRefreshCleanlyAndClearStaleTransient(): void
+    {
+        CurrencySettings::setMock(['currency' => 'VND']);
+        $this->setOption('fchub_mc_settings', [
+            'base_currency' => 'VND',
+            'rate_provider' => 'exchange_rate_api',
+            'rate_provider_api_key' => 'api-key',
+            'display_currencies' => [['code' => 'USD'], ['code' => 'EUR']],
+        ]);
+        set_transient('fchub_mc_has_stale_rates', 'yes', 300);
+
+        $body = (string) json_encode([
+            'result' => 'success',
+            'conversion_rates' => [
+                'VND' => 1,
+                'USD' => 0.000039,
+                'EUR' => 0.0000365,
+            ],
+        ]);
+        $GLOBALS['wp_mock_remote_response'] = ['body' => $body, 'response' => ['code' => 200]];
+        $GLOBALS['wp_mock_remote_body'] = $body;
+
+        $cache = new RatesCacheStore();
+        $result = $this->action($cache)->execute();
+
+        $this->assertTrue($result);
+        $this->assertSame('0.000039', $cache->get('VND', 'USD')?->rate);
+        $this->assertSame('0.0000365', $cache->get('VND', 'EUR')?->rate);
+        $this->assertFalse(get_transient('fchub_mc_has_stale_rates'));
+    }
+
     /**
      * @return iterable<string, array{array<string, string>}>
      */

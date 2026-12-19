@@ -95,12 +95,22 @@ final class BlocksModule implements ModuleContract
     {
         $settings = (new OptionStore())->all();
 
+        $editorSettings = [
+            'enabled'                     => $settings['enabled'] ?? 'yes',
+            'base_currency'               => $settings['base_currency'] ?? 'USD',
+            'default_display_currency'    => $settings['default_display_currency'] ?? '',
+            'display_currencies'          => $settings['display_currencies'] ?? [],
+            'switcher_defaults'           => $settings['switcher_defaults'] ?? [],
+            'show_rate_freshness_badge'   => $settings['show_rate_freshness_badge'] ?? 'yes',
+            'checkout_disclosure_enabled' => $settings['checkout_disclosure_enabled'] ?? 'yes',
+        ];
+
         wp_localize_script('fchub-mc-switcher-block-editor-script', 'fchubMcBlockEditor', [
-            'settings' => $settings,
-            'switcherDefaults' => $settings['switcher_defaults'] ?? [],
+            'settings' => $editorSettings,
+            'switcherDefaults' => $editorSettings['switcher_defaults'],
             'catalogue' => CurrencyCatalogueController::getCatalogue(),
-            'displayCurrencies' => $settings['display_currencies'] ?? [],
-            'baseCurrency' => $settings['base_currency'] ?? 'USD',
+            'displayCurrencies' => $editorSettings['display_currencies'],
+            'baseCurrency' => $editorSettings['base_currency'],
         ]);
 
         wp_enqueue_script('fchub-mc-switcher-block-editor-script');

@@ -163,6 +163,7 @@ class PersonalDataHandlerTest extends TestCase
 
         // deleteByWishlistId query result (3 items deleted)
         $GLOBALS['wpdb_mock_query_result'] = 3;
+        update_user_meta(42, '_fchub_wishlist_last_reminder', '2025-01-15 10:00:00');
 
         $result = PersonalDataHandler::erasePersonalData('user@example.com');
 
@@ -170,6 +171,7 @@ class PersonalDataHandlerTest extends TestCase
         $this->assertSame(4, $result['items_removed']);
         $this->assertSame(0, $result['items_retained']);
         $this->assertTrue($result['done']);
+        $this->assertSame('', get_user_meta(42, '_fchub_wishlist_last_reminder', true));
     }
 
     #[Test]

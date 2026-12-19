@@ -41,11 +41,11 @@ class PurchaseWatcher
 
         $order = $data['order'] ?? null;
 
-        if (!$order) {
+        if (!is_object($order)) {
             return;
         }
 
-        $userId = (int) ($order->user_id ?? 0);
+        $userId = self::resolveUserId($order, $data);
 
         if ($userId <= 0) {
             return;
@@ -72,6 +72,58 @@ class PurchaseWatcher
                 'removed'  => $removed,
             ]);
         }
+    }
+
+    /**
+     * Resolve the WordPress user ID from a FluentCart order event payload.
+     *
+     * FluentCart orders do not carry a user_id column; the WP user lives on the
+     * customer relation ($order->customer->user_id or $data['customer']->user_id),
+     * with a fallback lookup via customer_id when the relation is not hydrated.
+     *
+     * @param array<string, mixed> $data
+     */
+    private static function resolveUserId(object $order, array $data): int
+    {
+        $userId = (int) ($order->user_id ?? 0);
+        if ($userId > 0) {
+            return $userId;
+        }
+
+        $orderCustomer = $order->customer ?? null;
+        if (is_object($orderCustomer) && (int) ($orderCustomer->user_id ?? 0) > 0) {
+            return (int) $orderCustomer->user_id;
+        }
+
+        $eventCustomer = $data['customer'] ?? null;
+        if (is_object($eventCustomer) && (int) ($eventCustomer->user_id ?? 0) > 0) {
+            return (int) $eventCustomer->user_id;
+        }
+
+        // Skip DB fallback when an attached customer explicitly reports guest (user_id = 0).
+        if (
+            (is_object($orderCustomer) && isset($orderCustomer->user_id))
+            || (is_object($eventCustomer) && isset($eventCustomer->user_id))
+        ) {
+            return 0;
+        }
+
+        $customerId = (int) ($order->customer_id ?? (is_object($eventCustomer) ? ($eventCustomer->id ?? 0) : 0));
+        if ($customerId <= 0) {
+            return 0;
+        }
+
+        global $wpdb;
+        $customersTable = $wpdb->prefix . 'fct_customers';
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Fallback customer lookup when FluentCart order payload omits the customer relation.
+        $lookedUp = $wpdb->get_var($wpdb->prepare(
+            'SELECT user_id FROM %i WHERE id = %d LIMIT 1',
+            $customersTable,
+            $customerId
+        ));
+
+        return (int) $lookedUp;
     }
 
     /**

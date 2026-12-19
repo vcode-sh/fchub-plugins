@@ -130,6 +130,7 @@ final class PersonalDataHandler
             $removedCount++; // +1 for the wishlist record itself
         }
 
+        delete_user_meta((int) $user->ID, '_fchub_wishlist_last_reminder');
         FluentCrmSync::detachActiveTagForUser((int) $user->ID);
 
         return [

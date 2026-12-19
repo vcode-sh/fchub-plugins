@@ -85,19 +85,26 @@ final class UninstallCleanupTest extends TestCase
 
         $queries = $GLOBALS['wpdb']->queries;
 
-        // Find the query that deletes rate limiter transients
-        $found = false;
+        // Find the query that deletes rate limiter and backstop transients
+        $foundPrimary = false;
+        $foundBackstop = false;
         foreach ($queries as $query) {
             if (
                 str_contains($query, '\\\\_transient\\\\_fchub\\\\_mc\\\\_rl\\\\_')
-                || str_contains($query, '\\\\_transient\\\\_timeout\\\\_fchub\\\\_mc\\\\_rl\\\\_')
+                && str_contains($query, '\\\\_transient\\\\_timeout\\\\_fchub\\\\_mc\\\\_rl\\\\_')
             ) {
-                $found = true;
-                break;
+                $foundPrimary = true;
+            }
+            if (
+                str_contains($query, '\\\\_transient\\\\_fchub\\\\_mc\\\\_rlb\\\\_')
+                && str_contains($query, '\\\\_transient\\\\_timeout\\\\_fchub\\\\_mc\\\\_rlb\\\\_')
+            ) {
+                $foundBackstop = true;
             }
         }
 
-        $this->assertTrue($found, 'Uninstall should execute a query to delete rate limiter transients matching _transient_fchub_mc_rl_*');
+        $this->assertTrue($foundPrimary, 'Uninstall should execute a query to delete rate limiter transients matching _transient_fchub_mc_rl_*');
+        $this->assertTrue($foundBackstop, 'Uninstall should execute a query to delete rate limiter backstop transients matching _transient_fchub_mc_rlb_*');
     }
 
     #[Test]

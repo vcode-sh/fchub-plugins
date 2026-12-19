@@ -29,7 +29,7 @@ var VariantSync = {
      */
     init() {
         // When user selects a different variant on single product page
-        document.addEventListener('fluentCartSingleProductVariationChanged', function (e) {
+        window.addEventListener('fluentCartSingleProductVariationChanged', function (e) {
             var detail = e.detail || {};
             var productId = parseInt(detail.productId, 10);
             var variationId = parseInt(detail.variationId, 10);
@@ -56,7 +56,7 @@ var VariantSync = {
         });
 
         // When quick-view modal opens — re-apply active states to newly injected buttons
-        document.addEventListener('fluentCartSingleProductModalOpened', function (e) {
+        window.addEventListener('fluentCartSingleProductModalOpened', function (e) {
             var detail = e.detail || {};
             var productId = parseInt(detail.productId, 10);
 

@@ -27,6 +27,26 @@ class WishlistContextResolver
     }
 
     /**
+     * Read-only lookup for the current user or guest wishlist (never creates rows).
+     */
+    public function findCurrent(): ?array
+    {
+        $userId = get_current_user_id();
+
+        if ($userId > 0) {
+            return $this->wishlists->findByUserId($userId);
+        }
+
+        if (!Hooks::isGuestEnabled()) {
+            return null;
+        }
+
+        $hash = $this->getGuestHash();
+
+        return $hash !== '' ? $this->wishlists->findBySessionHash($hash) : null;
+    }
+
+    /**
      * Resolve the current wishlist based on user login state and guest cookie.
      *
      * Returns the wishlist array or null if no identity is available.

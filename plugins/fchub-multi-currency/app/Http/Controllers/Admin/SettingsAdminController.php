@@ -7,6 +7,7 @@ namespace FChubMultiCurrency\Http\Controllers\Admin;
 use FChubMultiCurrency\Domain\Enums\CurrencyPosition;
 use FChubMultiCurrency\Domain\Enums\RateProvider;
 use FChubMultiCurrency\Domain\Enums\RoundingMode;
+use FChubMultiCurrency\Domain\Services\CheckoutDisclosureService;
 use FChubMultiCurrency\Domain\ValueObjects\SelectableCurrencyCodes;
 use FChubMultiCurrency\Storage\OptionStore;
 use FChubMultiCurrency\Support\Constants;
@@ -86,7 +87,7 @@ final class SettingsAdminController
                 'cookie_lifetime_days' => max(1, min(365, (int) $value)),
                 'rate_refresh_interval_hrs' => max(1, min(168, (int) $value)),
                 'stale_threshold_hrs' => max(1, min(720, (int) $value)),
-                'checkout_disclosure_text' => sanitize_textarea_field((string) $value),
+                'checkout_disclosure_text' => trim(wp_kses((string) $value, CheckoutDisclosureService::ALLOWED_HTML)),
                 default => sanitize_text_field((string) $value),
             };
         }
@@ -123,6 +124,7 @@ final class SettingsAdminController
         }
 
         $optionStore->save($sanitized);
+        delete_transient('fchub_mc_has_stale_rates');
 
         // A changed interval needs a fresh recurrence; provider consent controls whether it returns.
         $newInterval = (int) ($sanitized['rate_refresh_interval_hrs'] ?? $previousInterval);

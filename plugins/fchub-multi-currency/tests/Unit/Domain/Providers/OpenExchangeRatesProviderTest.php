@@ -46,6 +46,27 @@ final class OpenExchangeRatesProviderTest extends TestCase
     }
 
     #[Test]
+    public function testFetchRatesFormatsSmallFloatRatesWithoutScientificNotation(): void
+    {
+        $body = json_encode([
+            'rates' => [
+                'IDR' => 1,
+                'USD' => 0.000062,
+                'EUR' => 0.0000575,
+            ],
+        ]);
+
+        $GLOBALS['wp_mock_remote_response'] = ['body' => $body, 'response' => ['code' => 200]];
+        $GLOBALS['wp_mock_remote_body'] = $body;
+
+        $provider = new OpenExchangeRatesProvider('test-app-id');
+        $rates = $provider->fetchRates('IDR');
+
+        $this->assertSame('0.000062', $rates['USD']);
+        $this->assertSame('0.0000575', $rates['EUR']);
+    }
+
+    #[Test]
     public function testFetchRatesReturnsEmptyOnWpError(): void
     {
         $GLOBALS['wp_mock_remote_response'] = new \WP_Error('http_error', 'Connection failed');

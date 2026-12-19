@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace FChubWishlist\Domain\Actions;
 
-use FChubWishlist\Domain\Rules\ProductRules;
 use FChubWishlist\Storage\WishlistItemRepository;
 
 defined('ABSPATH') || exit;
@@ -12,20 +11,15 @@ defined('ABSPATH') || exit;
 class AddAllToCartAction
 {
     private WishlistItemRepository $items;
-    private ProductRules $productRules;
 
-    public function __construct(WishlistItemRepository $items, ProductRules $productRules)
+    public function __construct(WishlistItemRepository $items)
     {
         $this->items = $items;
-        $this->productRules = $productRules;
     }
 
     /**
-     * Validate all wishlist items for cart addition.
-     *
-     * Returns validated items that can be added to cart and items that failed validation.
-     * Actual cart addition is handled client-side via FluentCart's JS API
-     * (FluentCartCart.addProduct), so this only validates and returns the data.
+     * Validate all wishlist items for cart addition using the joined product
+     * and variant status fields (zero per-item follow-up queries).
      *
      * @return array{items: array<int, array{variant_id: int, product_id: int, product_title: string}>,
      *               failed: array<int, array{product_id: int, variant_id: int, reason: string}>}
@@ -38,11 +32,14 @@ class AddAllToCartAction
         $failed = [];
 
         foreach ($wishlistItems as $item) {
-            $productId = $item['product_id'];
-            $variantId = $item['variant_id'];
+            $productId = (int) $item['product_id'];
+            $variantId = (int) $item['variant_id'];
+            $productStatus = (string) ($item['product_status'] ?? '');
+            $productType = (string) ($item['product_type'] ?? '');
+            $isPublishedProduct = $productStatus === 'publish'
+                && ($productType === '' || $productType === 'fluent-products');
 
-            // Check product still exists and is published
-            if (!$this->productRules->productExists($productId)) {
+            if (!$isPublishedProduct) {
                 $failed[] = [
                     'product_id' => $productId,
                     'variant_id' => $variantId,
@@ -51,8 +48,7 @@ class AddAllToCartAction
                 continue;
             }
 
-            // Check variant is still purchasable
-            if ($variantId > 0 && !$this->productRules->isVariantPurchasable($variantId)) {
+            if ($variantId > 0 && ($item['variant_status'] ?? '') !== 'active') {
                 $failed[] = [
                     'product_id' => $productId,
                     'variant_id' => $variantId,

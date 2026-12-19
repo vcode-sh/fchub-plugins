@@ -214,4 +214,25 @@ final class CurrencySwitcherRendererTest extends TestCase
         $this->assertStringContainsString('class="fchub-mc-switcher__symbol">€</span>', $html);
         $this->assertStringNotContainsString('class="fchub-mc-switcher__code">USD</span>', $html);
     }
+
+    #[Test]
+    public function testMultipleSwitchersRenderUniqueFallbackSelectIds(): void
+    {
+        $first = FrontendModule::renderSwitcher([]);
+        $second = FrontendModule::renderSwitcher([]);
+
+        $this->assertStringContainsString('id="fchub-mc-switcher-fallback-select-1"', $first);
+        $this->assertStringContainsString('for="fchub-mc-switcher-fallback-select-1"', $first);
+        $this->assertStringContainsString('id="fchub-mc-switcher-fallback-select-2"', $second);
+        $this->assertStringContainsString('for="fchub-mc-switcher-fallback-select-2"', $second);
+    }
+
+    #[Test]
+    public function testSelectorButtonsBlockRendersFlagImages(): void
+    {
+        $html = \FChubMultiCurrency\Blocks\CurrencySelectorButtonsBlock::render();
+
+        $this->assertStringContainsString('<img src="', $html);
+        $this->assertStringContainsString('class="fchub-mc-flag"', $html);
+    }
 }

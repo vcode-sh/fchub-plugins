@@ -20,7 +20,7 @@ final class ExchangeRateRepository
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- This authoritative fallback must see the latest persisted rate; service-level projection caching occurs above the repository.
         $row = $wpdb->get_row(
             $wpdb->prepare(
-                "SELECT * FROM %i WHERE base_currency = %s AND quote_currency = %s ORDER BY fetched_at DESC LIMIT 1",
+                "SELECT * FROM %i WHERE base_currency = %s AND quote_currency = %s ORDER BY fetched_at DESC, id DESC LIMIT 1",
                 $table,
                 strtoupper($baseCurrency),
                 strtoupper($quoteCurrency),
@@ -42,24 +42,32 @@ final class ExchangeRateRepository
     {
         global $wpdb;
         $table = $wpdb->prefix . Constants::TABLE_RATE_HISTORY;
+        $base = strtoupper($baseCurrency);
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Refresh, diagnostics, and public-rate consumers require the current persisted rate set.
         $results = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT rh.*
                 FROM %i rh
-                WHERE rh.base_currency = %s
-                  AND rh.id = (
-                      SELECT rh2.id
-                      FROM %i rh2
-                      WHERE rh2.base_currency = rh.base_currency
-                        AND rh2.quote_currency = rh.quote_currency
-                      ORDER BY rh2.fetched_at DESC, rh2.id DESC
-                      LIMIT 1
-                )",
+                INNER JOIN (
+                    SELECT MAX(latest.id) AS id
+                    FROM %i latest
+                    INNER JOIN (
+                        SELECT quote_currency, MAX(fetched_at) AS max_fetched_at
+                        FROM %i
+                        WHERE base_currency = %s
+                        GROUP BY quote_currency
+                    ) grouped
+                        ON latest.base_currency = %s
+                        AND latest.quote_currency = grouped.quote_currency
+                        AND latest.fetched_at = grouped.max_fetched_at
+                    GROUP BY latest.quote_currency
+                ) current_rates ON rh.id = current_rates.id",
                 $table,
-                strtoupper($baseCurrency),
                 $table,
+                $table,
+                $base,
+                $base,
             ),
             ARRAY_A,
         );

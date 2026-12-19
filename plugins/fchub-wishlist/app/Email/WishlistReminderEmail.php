@@ -30,7 +30,8 @@ final class WishlistReminderEmail
         }
 
         $reminderDays = $this->getReminderDays();
-        $cutoff = gmdate('Y-m-d H:i:s', time() - ($reminderDays * DAY_IN_SECONDS));
+        // updated_at is stored in site local time via current_time('mysql').
+        $cutoff = wp_date('Y-m-d H:i:s', time() - ($reminderDays * DAY_IN_SECONDS));
 
         global $wpdb;
         $listsTable = $wpdb->prefix . Constants::TABLE_LISTS;
@@ -44,6 +45,7 @@ final class WishlistReminderEmail
                  WHERE user_id IS NOT NULL
                    AND item_count > 0
                    AND updated_at < %s
+                 ORDER BY id ASC
                  LIMIT %d OFFSET %d",
                 $listsTable,
                 $cutoff,
@@ -70,9 +72,10 @@ final class WishlistReminderEmail
     private function processWishlistReminder(array $wishlist, int $reminderDays): void
     {
         $userId = (int) $wishlist['user_id'];
+        $cutoff = wp_date('Y-m-d H:i:s', time() - ($reminderDays * DAY_IN_SECONDS));
 
-        $lastReminder = get_user_meta($userId, '_fchub_wishlist_last_reminder', true);
-        if ($lastReminder && strtotime($lastReminder) > strtotime("-{$reminderDays} days")) {
+        $lastReminder = (string) get_user_meta($userId, '_fchub_wishlist_last_reminder', true);
+        if ($lastReminder !== '' && $lastReminder > $cutoff) {
             return;
         }
 
@@ -81,12 +84,14 @@ final class WishlistReminderEmail
             return;
         }
 
-        $items = $this->items->getItemsWithProductData((int) $wishlist['id']);
+        $result = $this->items->getItemsWithProductDataPaginated((int) $wishlist['id'], 1, self::MAX_DISPLAY_ITEMS);
+        $items = $result['items'];
         if (empty($items)) {
             return;
         }
 
-        $this->send($user, $items);
+        $totalItems = max(count($items), (int) $result['total']);
+        $this->send($user, $items, $totalItems);
         update_user_meta($userId, '_fchub_wishlist_last_reminder', current_time('mysql'));
     }
 
@@ -94,12 +99,13 @@ final class WishlistReminderEmail
      * @param \WP_User $user
      * @param array<int, array<string, mixed>> $items
      */
-    private function send(\WP_User $user, array $items): void
+    private function send(\WP_User $user, array $items, int $totalItems): void
     {
-        $smartCodes = $this->buildSmartCodes($user, $items);
-        $subject = $this->replaceSmartCodes(
-            __('You have items waiting in your wishlist at {site_name}', 'fchub-wishlist'),
-            $smartCodes
+        $smartCodes = $this->buildSmartCodes($user, $items, $totalItems);
+        $subject = str_replace(
+            '{site_name}',
+            (string) get_bloginfo('name'),
+            __('You have items waiting in your wishlist at {site_name}', 'fchub-wishlist')
         );
         $body = $this->replaceSmartCodes($this->getTemplate(), $smartCodes);
         $body = $this->wrapHtml($body, $subject);
@@ -128,14 +134,14 @@ final class WishlistReminderEmail
         Logger::info('Wishlist reminder email dispatched', [
             'user_id' => $user->ID,
             'email'   => $user->user_email,
-            'items'   => count($items),
+            'items'   => $totalItems,
         ]);
     }
 
     /**
      * @return array<string, string>
      */
-    private function buildSmartCodes(\WP_User $user, array $items): array
+    private function buildSmartCodes(\WP_User $user, array $items, int $totalItems): array
     {
         $itemListHtml = '<ul style="padding-left:20px;margin:16px 0;">';
         $displayed = 0;
@@ -152,7 +158,8 @@ final class WishlistReminderEmail
 
             $productUrl = get_permalink($item['product_id'] ?? 0);
             if ($productUrl) {
-                $itemListHtml .= "<li style=\"margin-bottom:8px;\"><a href=\"{$productUrl}\" style=\"color:#2563eb;text-decoration:none;\">{$title}</a></li>";
+                $escapedUrl = esc_url($productUrl);
+                $itemListHtml .= "<li style=\"margin-bottom:8px;\"><a href=\"{$escapedUrl}\" style=\"color:#2563eb;text-decoration:none;\">{$title}</a></li>";
             } else {
                 $itemListHtml .= "<li style=\"margin-bottom:8px;\">{$title}</li>";
             }
@@ -160,7 +167,7 @@ final class WishlistReminderEmail
             $displayed++;
         }
 
-        $remaining = count($items) - $displayed;
+        $remaining = $totalItems - $displayed;
         if ($remaining > 0) {
             $moreText = sprintf(
                 /* translators: %d: number of additional items */
@@ -173,11 +180,11 @@ final class WishlistReminderEmail
         $itemListHtml .= '</ul>';
 
         return [
-            '{user_name}'    => $user->display_name ?: $user->user_login,
+            '{user_name}'    => esc_html($user->display_name ?: $user->user_login),
             '{item_list}'    => $itemListHtml,
-            '{item_count}'   => (string) count($items),
-            '{wishlist_url}' => home_url('/'),
-            '{site_name}'    => get_bloginfo('name'),
+            '{item_count}'   => (string) $totalItems,
+            '{wishlist_url}' => esc_url(home_url('/')),
+            '{site_name}'    => esc_html((string) get_bloginfo('name')),
         ];
     }
 
@@ -222,7 +229,7 @@ HTML;
             '<head>',
             '<meta charset="UTF-8">',
             '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
-            '<title>' . $title . '</title>',
+            '<title>' . esc_html($title) . '</title>',
             '</head>',
             '<body style="margin:0;padding:0;background-color:#f3f4f6;font-family:-apple-system,'
                 . 'BlinkMacSystemFont,\'Segoe UI\',Roboto,Oxygen,Ubuntu,sans-serif;">',

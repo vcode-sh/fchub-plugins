@@ -39,12 +39,14 @@ if (!function_exists('fchub_mc_cleanup_blog')) {
 
         // Delete rate limiter transients (60-second TTL — self-expire on object-cache backends,
         // SQL cleanup only reaches wp_options-based transient storage)
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- WordPress has no wildcard transient-deletion API; both escaped prefixes are plugin-owned and self-expiring.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- WordPress has no wildcard transient-deletion API; all escaped prefixes are plugin-owned and self-expiring.
         $wpdb->query($wpdb->prepare(
-            "DELETE FROM %i WHERE option_name LIKE %s OR option_name LIKE %s",
+            "DELETE FROM %i WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
             $wpdb->options,
             $wpdb->esc_like('_transient_fchub_mc_rl_') . '%',
             $wpdb->esc_like('_transient_timeout_fchub_mc_rl_') . '%',
+            $wpdb->esc_like('_transient_fchub_mc_rlb_') . '%',
+            $wpdb->esc_like('_transient_timeout_fchub_mc_rlb_') . '%',
         ));
 
         // Delete diagnostics transient

@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace FChubMultiCurrency\Frontend;
 
 use FChubMultiCurrency\Bootstrap\Modules\FrontendModule;
-use FChubMultiCurrency\Domain\Services\CurrencyContextService;
-use FChubMultiCurrency\Domain\ValueObjects\SelectableCurrencyCodes;
 use FChubMultiCurrency\Http\Controllers\Admin\CurrencyCatalogueController;
 use FChubMultiCurrency\Storage\OptionStore;
 use FChubMultiCurrency\Support\Hooks;
@@ -20,6 +18,13 @@ final class CurrencySwitcherRenderer
     public const NOSCRIPT_NONCE = '_fchub_mc_switcher_nonce';
 
     public const NOSCRIPT_ACTION = 'fchub_mc_switcher_noscript';
+
+    private static int $fallbackInstance = 0;
+
+    public static function resetInstanceCounter(): void
+    {
+        self::$fallbackInstance = 0;
+    }
 
     /**
      * @return array<string, string|bool|array<int, string>>
@@ -420,8 +425,8 @@ final class CurrencySwitcherRenderer
             return [];
         }
 
-        $contextState = CurrencyContextService::forVisitor($optionStore)->resolve();
-        $baseCode = $contextState->baseCurrency->code;
+        $baseCurrency = CurrencyContextPresenter::baseContext()->baseCurrency;
+        $baseCode = $baseCurrency->code;
 
         $basePresent = false;
         foreach ($currencies as $currency) {
@@ -433,11 +438,11 @@ final class CurrencySwitcherRenderer
 
         if (!$basePresent) {
             array_unshift($currencies, [
-                'code'   => $baseCode,
-                'name'   => $contextState->baseCurrency->name,
-                'symbol' => $contextState->baseCurrency->symbol,
-                'decimals' => $contextState->baseCurrency->decimals,
-                'position' => $contextState->baseCurrency->position->value,
+                'code'     => $baseCode,
+                'name'     => $baseCurrency->name,
+                'symbol'   => $baseCurrency->symbol,
+                'decimals' => $baseCurrency->decimals,
+                'position' => $baseCurrency->position->value,
             ]);
         }
 
@@ -608,15 +613,16 @@ final class CurrencySwitcherRenderer
      */
     private static function renderNoJsFallback(array $currencies, string $currentCode): string
     {
+        $fallbackId = 'fchub-mc-switcher-fallback-select-' . (++self::$fallbackInstance);
         $html = '<noscript>';
         $html .= '<style>.fchub-mc-switcher{display:none !important;}</style>';
         $html .= '<form method="post" class="fchub-mc-switcher-fallback-form">';
         $html .= '<input type="hidden" name="' . esc_attr(self::NOSCRIPT_NONCE) . '" value="'
             . esc_attr(wp_create_nonce(self::NOSCRIPT_ACTION)) . '" />';
-        $html .= '<label class="fchub-mc-switcher-fallback-label" for="fchub-mc-switcher-fallback-select">'
+        $html .= '<label class="fchub-mc-switcher-fallback-label" for="' . esc_attr($fallbackId) . '">'
             . esc_html__('Select currency', 'fchub-multi-currency')
             . '</label>';
-        $html .= '<select id="fchub-mc-switcher-fallback-select" class="fchub-mc-switcher-fallback" name="'
+        $html .= '<select id="' . esc_attr($fallbackId) . '" class="fchub-mc-switcher-fallback" name="'
             . esc_attr(self::NOSCRIPT_FIELD) . '">';
 
         foreach ($currencies as $currency) {

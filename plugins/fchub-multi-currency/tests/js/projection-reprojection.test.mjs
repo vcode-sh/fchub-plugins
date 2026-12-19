@@ -74,6 +74,144 @@ describe("converting the same element more than once", () => {
 
 		assert.equal(element.textContent, "€50.00", "A second pass over a marked element changes nothing.");
 	});
+
+	it("removes stale disclosures when switching back to base or another currency", async () => {
+		let removed = 0;
+		const existingNotice = {
+			remove() {
+				removed++;
+			},
+		};
+		const element = priceElement("$100.00");
+		const runtime = await runProjection({
+			config: {
+				rate: "0.5",
+				displayCurrency: "EUR",
+				disclosureText: "Charged in USD",
+				currencyTable: {
+					EUR: {
+						baseCurrency: "USD",
+						baseCurrencyCode: "USD",
+						baseCurrencySign: "$",
+						displayCurrency: "EUR",
+						rate: "0.5",
+						symbol: "€",
+						disclosureText: "Charged in USD",
+					},
+					USD: {
+						baseCurrency: "USD",
+						baseCurrencyCode: "USD",
+						baseCurrencySign: "$",
+						displayCurrency: "USD",
+						rate: "1",
+						symbol: "$",
+						disclosureText: "",
+					},
+				},
+			},
+			priceElements: [element],
+			selectors: {
+				"[data-fchub-mc-disclosure]": [existingNotice],
+			},
+		});
+
+		assert.equal(removed, 1, "Initial apply clears any existing disclosure before projecting.");
+
+		runtime.window.fchubMcApplyCurrency("USD");
+		assert.equal(removed, 2, "Switching back to base removes the stale disclosure.");
+		assert.equal(element.textContent, "$100.00");
+	});
+
+	it("does not schedule a duplicate reprojection listener on fchub_mc:context_changed", async () => {
+		const runtime = await runProjection();
+		assert.equal(runtime.windowListeners.get("fchub_mc:context_changed"), undefined);
+	});
+
+	it("renders server-sanitized disclosure HTML via innerHTML instead of literal tags", async () => {
+		const inserted = [];
+		const anchor = {
+			parentNode: {
+				querySelector: () => null,
+			},
+			insertAdjacentElement(_pos, node) {
+				inserted.push(node);
+			},
+		};
+		const element = priceElement("$100.00");
+		const runtime = await runProjection({
+			config: {
+				rate: "0.5",
+				displayCurrency: "EUR",
+				disclosureText: "<strong>Payment</strong> in <em>USD</em>",
+			},
+			priceElements: [element],
+		});
+
+		// Simulate checkout summary box present and invoke projection pass.
+		const origQuerySelector = runtime.window.fchubMcConfig;
+		assert.equal(origQuerySelector.disclosureText, "<strong>Payment</strong> in <em>USD</em>");
+
+		// Verify through direct fixture with .fct_summary_box anchor.
+		const source = (await import("node:fs")).readFileSync(
+			new URL("../../assets/js/currency-projection.js", import.meta.url),
+			"utf8",
+		);
+		const vm = await import("node:vm");
+		const created = [];
+		const doc = {
+			body: {},
+			readyState: "complete",
+			documentElement: { classList: { add() {}, remove() {} } },
+			addEventListener() {},
+			dispatchEvent() {},
+			createElement() {
+				const node = {
+					className: "",
+					innerHTML: "",
+					textContent: "",
+					attrs: {},
+					setAttribute(k, v) {
+						this.attrs[k] = v;
+					},
+				};
+				created.push(node);
+				return node;
+			},
+			querySelector(sel) {
+				return sel === ".fct_summary_box" ? anchor : null;
+			},
+			querySelectorAll() {
+				return [];
+			},
+		};
+		const win = {
+			fchubMc: {
+				currentCurrency: () => "EUR",
+				select: () => true,
+			},
+			fchubMcConfig: {
+				baseCurrency: "USD",
+				baseCurrencyCode: "USD",
+				baseCurrencySign: "$",
+				displayCurrency: "EUR",
+				rate: "0.5",
+				symbol: "€",
+				disclosureText: "<strong>Payment</strong> in <em>USD</em>",
+			},
+			addEventListener() {},
+		};
+		vm.runInNewContext(source, {
+			CustomEvent: class {},
+			clearTimeout() {},
+			setTimeout() {},
+			document: doc,
+			window: win,
+		});
+
+		assert.equal(inserted.length, 1);
+		assert.equal(inserted[0].innerHTML, "<strong>Payment</strong> in <em>USD</em>");
+		assert.equal(inserted[0].textContent, "");
+	});
 });
 
 describe("price surfaces that carry text around the amount", () => {

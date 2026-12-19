@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FChubWishlist\Integration;
 
 use FChubWishlist\Support\Constants;
+use FChubWishlist\Support\Hooks;
 use FluentCart\Framework\Support\Arr;
 
 defined('ABSPATH') || exit;
@@ -81,7 +82,7 @@ final class WishlistSettings
                     'type'  => 'link',
                     'label' => __('Full Settings', 'fchub-wishlist'),
                     'tips'  => __('Configure UI options, cleanup, email reminders, and more.', 'fchub-wishlist'),
-                    'url'   => admin_url('admin.php?page=fluent-cart#/settings/fchub-wishlist'),
+                    'url'   => admin_url('admin.php?page=fluent-cart#/settings/wishlist'),
                 ],
             ],
         ];
@@ -104,6 +105,7 @@ final class WishlistSettings
         $settings['fluentcrm_enabled'] = Arr::get($integration, 'fluentcrm_enabled', 'yes') === 'yes' ? 'yes' : 'no';
 
         update_option(Constants::OPTION_SETTINGS, $settings);
+        Hooks::resetCache();
 
         wp_send_json([
             'data' => [

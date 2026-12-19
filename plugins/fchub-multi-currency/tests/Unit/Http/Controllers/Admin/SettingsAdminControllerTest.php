@@ -243,4 +243,24 @@ final class SettingsAdminControllerTest extends TestCase
         self::assertSame(200, $response->get_status());
         self::assertFalse(wp_next_scheduled('fchub_mc_refresh_rates'));
     }
+
+    #[Test]
+    public function testSavePreservesAllowedDisclosureHtmlAndClearsStaleRatesTransient(): void
+    {
+        set_transient('fchub_mc_has_stale_rates', 'yes', 300);
+
+        $request = new \WP_REST_Request('POST', '/');
+        $request->set_json_params([
+            'checkout_disclosure_text' => '<strong>Charged</strong> in <em>{base_currency}</em><script>alert(1)</script>',
+        ]);
+
+        $response = (new SettingsAdminController())->save($request);
+        $savedText = $response->get_data()['data']['settings']['checkout_disclosure_text'] ?? '';
+
+        self::assertSame(200, $response->get_status());
+        self::assertStringContainsString('<strong>Charged</strong>', $savedText);
+        self::assertStringContainsString('<em>{base_currency}</em>', $savedText);
+        self::assertStringNotContainsString('<script>', $savedText);
+        self::assertFalse(get_transient('fchub_mc_has_stale_rates'));
+    }
 }

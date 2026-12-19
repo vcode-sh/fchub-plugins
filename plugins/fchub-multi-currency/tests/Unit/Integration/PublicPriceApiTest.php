@@ -130,6 +130,26 @@ final class PublicPriceApiTest extends TestCase
         );
     }
 
+    #[Test]
+    public function testOrderCacheIsIsolatedAcrossMultisiteBlogs(): void
+    {
+        $GLOBALS['wp_mock_current_blog_id'] = 1;
+        $orderId = $this->mockOrder([
+            '_fchub_mc_display_currency' => 'EUR',
+            '_fchub_mc_rate'             => '0.92000000',
+        ]);
+        $this->assertSame('EUR', fchub_mc_get_order_display_currency($orderId));
+
+        // Switch to blog 2 where order 42 has a different currency.
+        $GLOBALS['wp_mock_current_blog_id'] = 2;
+        $this->mockOrder([
+            '_fchub_mc_display_currency' => 'GBP',
+            '_fchub_mc_rate'             => '0.79000000',
+        ]);
+
+        $this->assertSame('GBP', fchub_mc_get_order_display_currency($orderId));
+    }
+
     /**
      * Registers a mock order charged in USD (the base currency) carrying the
      * given snapshot meta, and returns its id.

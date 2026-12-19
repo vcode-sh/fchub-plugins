@@ -52,10 +52,6 @@ spl_autoload_register(function ($class) {
     }
 });
 
-$fchubWishlistCleanupGuestsHook = FChubWishlist\Support\Constants::CRON_CLEANUP_GUESTS;
-$fchubWishlistCleanupOrphansHook = FChubWishlist\Support\Constants::CRON_CLEANUP_ORPHANS;
-$fchubWishlistReminderHook = FChubWishlist\Support\Constants::CRON_REMINDER;
-
 /**
  * Plugin activation: create database tables and register scheduled actions.
  */
@@ -63,21 +59,23 @@ register_activation_hook(__FILE__, function () {
     FChubWishlist\Support\Migrations::run();
     update_option('fchub_wishlist_db_version', FCHUB_WISHLIST_DB_VERSION);
 
-    global $fchubWishlistCleanupGuestsHook, $fchubWishlistCleanupOrphansHook, $fchubWishlistReminderHook;
+    $cleanupGuestsHook = FChubWishlist\Support\Constants::CRON_CLEANUP_GUESTS;
+    $cleanupOrphansHook = FChubWishlist\Support\Constants::CRON_CLEANUP_ORPHANS;
+    $reminderHook = FChubWishlist\Support\Constants::CRON_REMINDER;
 
     if (function_exists('as_schedule_recurring_action')) {
-        as_schedule_recurring_action(time(), DAY_IN_SECONDS, $fchubWishlistCleanupGuestsHook, [], 'fchub-wishlist', true);
-        as_schedule_recurring_action(time(), WEEK_IN_SECONDS, $fchubWishlistCleanupOrphansHook, [], 'fchub-wishlist', true);
-        as_schedule_recurring_action(time(), DAY_IN_SECONDS, $fchubWishlistReminderHook, [], 'fchub-wishlist', true);
+        as_schedule_recurring_action(time(), DAY_IN_SECONDS, $cleanupGuestsHook, [], 'fchub-wishlist', true);
+        as_schedule_recurring_action(time(), WEEK_IN_SECONDS, $cleanupOrphansHook, [], 'fchub-wishlist', true);
+        as_schedule_recurring_action(time(), DAY_IN_SECONDS, $reminderHook, [], 'fchub-wishlist', true);
     } else {
-        if (!wp_next_scheduled($fchubWishlistCleanupGuestsHook)) {
-            wp_schedule_event(time(), 'daily', $fchubWishlistCleanupGuestsHook);
+        if (!wp_next_scheduled($cleanupGuestsHook)) {
+            wp_schedule_event(time(), 'daily', $cleanupGuestsHook);
         }
-        if (!wp_next_scheduled($fchubWishlistCleanupOrphansHook)) {
-            wp_schedule_event(time(), 'weekly', $fchubWishlistCleanupOrphansHook);
+        if (!wp_next_scheduled($cleanupOrphansHook)) {
+            wp_schedule_event(time(), 'weekly', $cleanupOrphansHook);
         }
-        if (!wp_next_scheduled($fchubWishlistReminderHook)) {
-            wp_schedule_event(time(), 'daily', $fchubWishlistReminderHook);
+        if (!wp_next_scheduled($reminderHook)) {
+            wp_schedule_event(time(), 'daily', $reminderHook);
         }
     }
 });
@@ -86,16 +84,18 @@ register_activation_hook(__FILE__, function () {
  * Plugin deactivation: unregister scheduled actions, preserve tables.
  */
 register_deactivation_hook(__FILE__, function () {
-    global $fchubWishlistCleanupGuestsHook, $fchubWishlistCleanupOrphansHook, $fchubWishlistReminderHook;
+    $cleanupGuestsHook = FChubWishlist\Support\Constants::CRON_CLEANUP_GUESTS;
+    $cleanupOrphansHook = FChubWishlist\Support\Constants::CRON_CLEANUP_ORPHANS;
+    $reminderHook = FChubWishlist\Support\Constants::CRON_REMINDER;
 
     if (function_exists('as_unschedule_all_actions')) {
-        as_unschedule_all_actions($fchubWishlistCleanupGuestsHook, [], 'fchub-wishlist');
-        as_unschedule_all_actions($fchubWishlistCleanupOrphansHook, [], 'fchub-wishlist');
-        as_unschedule_all_actions($fchubWishlistReminderHook, [], 'fchub-wishlist');
+        as_unschedule_all_actions($cleanupGuestsHook, [], 'fchub-wishlist');
+        as_unschedule_all_actions($cleanupOrphansHook, [], 'fchub-wishlist');
+        as_unschedule_all_actions($reminderHook, [], 'fchub-wishlist');
     }
-    wp_clear_scheduled_hook($fchubWishlistCleanupGuestsHook);
-    wp_clear_scheduled_hook($fchubWishlistCleanupOrphansHook);
-    wp_clear_scheduled_hook($fchubWishlistReminderHook);
+    wp_clear_scheduled_hook($cleanupGuestsHook);
+    wp_clear_scheduled_hook($cleanupOrphansHook);
+    wp_clear_scheduled_hook($reminderHook);
 });
 
 /**

@@ -231,11 +231,47 @@ final class CurrencyTablePayloadTest extends TestCase
         );
     }
 
+    #[Test]
+    public function testWarmCacheCostsZeroQueriesAndMissingCurrenciesDoNotTriggerFallbackReads(): void
+    {
+        $this->storeWith(['EUR', 'JPY', 'GBP']);
+        // Only EUR exists in DB; JPY and GBP are missing.
+        $this->setWpdbMockRow(null);
+        $this->setWpdbMockResults([[
+            'base_currency'  => 'USD',
+            'quote_currency' => 'EUR',
+            'rate'           => '0.92000000',
+            'provider'       => 'manual',
+            'fetched_at'     => current_time('mysql'),
+        ]]);
+
+        $GLOBALS['wpdb']->resetQueries();
+        $first = CurrencyTablePayload::build(new OptionStore());
+        $coldQueries = array_filter(
+            $GLOBALS['wpdb']->queries,
+            static fn(string $q): bool => str_contains($q, 'rate_history') && !str_contains($q, '%i'),
+        );
+
+        $this->assertSame(['USD', 'EUR'], array_keys($first));
+        $this->assertCount(1, $coldQueries, 'Missing currencies must not trigger N+1 fallback SELECTs.');
+
+        $GLOBALS['wpdb']->resetQueries();
+        $second = CurrencyTablePayload::build(new OptionStore());
+        $warmQueries = array_filter(
+            $GLOBALS['wpdb']->queries,
+            static fn(string $q): bool => str_contains($q, 'rate_history') && !str_contains($q, '%i'),
+        );
+
+        $this->assertSame($first, $second);
+        $this->assertCount(0, $warmQueries, 'Warm base-rate map cache should serve subsequent builds with 0 DB queries.');
+    }
+
     /**
      * @param string[] $quoteCodes
      */
     private function storeWith(array $quoteCodes): void
     {
+        $GLOBALS['wp_cache_store'] = [];
         $currencies = [];
         foreach ($quoteCodes as $code) {
             $currencies[] = [

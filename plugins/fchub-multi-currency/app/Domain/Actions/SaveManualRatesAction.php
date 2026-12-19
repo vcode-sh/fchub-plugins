@@ -67,9 +67,11 @@ final class SaveManualRatesAction
             throw new RuntimeException('Manual rates could not be saved.');
         }
 
+        $this->cache->deleteAllForBase($baseCurrency);
         foreach ($rates as $rate) {
             $this->cache->set($rate);
         }
+        delete_transient('fchub_mc_has_stale_rates');
 
         do_action('fchub_mc/rates_refreshed', $baseCurrency, count($rates));
         EventLogger::log('rates_refreshed', get_current_user_id(), [

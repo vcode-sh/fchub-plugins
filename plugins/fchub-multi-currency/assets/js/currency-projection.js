@@ -508,7 +508,9 @@
 			const el = document.createElement("div");
 			el.className = DISCLOSURE_CLASS + (extraClass ? ` ${extraClass}` : "");
 			el.setAttribute(DISCLOSURE_ATTR, "1");
-			el.textContent = disclosureText;
+			// Server-sanitized via wp_kses(..., CheckoutDisclosureService::ALLOWED_HTML)
+			// — matches currency-context.js rendering of allowed inline formatting tags.
+			el.innerHTML = disclosureText;
 			return el;
 		};
 
@@ -720,7 +722,7 @@
 	}
 
 	/**
-	 * Restore original HTML and clear projection markers.
+	 * Restore original HTML, clear projection markers, and remove stale disclosures.
 	 */
 	function clearProjectionMarkers(root) {
 		root = root || document;
@@ -733,6 +735,9 @@
 			el.removeAttribute(ATTR_PROJECTED);
 			el.removeAttribute(ATTR_ORIGINAL);
 			el.removeAttribute(ATTR_PREFIX);
+		}
+		for (const notice of root.querySelectorAll(`[${DISCLOSURE_ATTR}]`)) {
+			notice.remove?.();
 		}
 	}
 
@@ -859,8 +864,6 @@
 		for (const eventName of delayedWindowEvents) {
 			window.addEventListener(eventName, () => reproject(200));
 		}
-
-		window.addEventListener("fchub_mc:context_changed", () => reproject(100));
 	}
 
 	/**

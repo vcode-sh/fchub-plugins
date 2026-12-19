@@ -20,18 +20,33 @@ final class ExchangeRateService
     }
 
     /**
-     * Loads every rate for a base currency in one read.
+     * Loads every latest rate for a base currency, using the base-level cache map.
      *
-     * `getRate()` caches per pair, and `wp_cache_get` spans a single request unless
-     * the site runs a persistent object cache — so a page offering N currencies paid
-     * N round trips before this existed. Callers that are about to ask for the whole
-     * set should warm it first; callers asking for one pair should not bother.
+     * @return array<ExchangeRate>
+     */
+    public function getAllLatest(string $baseCurrency): array
+    {
+        $cached = $this->cache->getAllForBase($baseCurrency);
+        if ($cached !== null) {
+            return array_values($cached);
+        }
+
+        $rates = $this->repository->findAllLatest($baseCurrency);
+        $this->cache->setAllForBase($baseCurrency, $rates);
+
+        return $rates;
+    }
+
+    /**
+     * Loads every rate for a base currency in one read and caches the complete map.
+     *
+     * Persistent object caches then serve subsequent page renders with zero DB
+     * queries, and missing quote currencies resolve from the cached map without
+     * triggering per-currency fallback lookups.
      */
     public function primeCache(string $baseCurrency): void
     {
-        foreach ($this->repository->findAllLatest($baseCurrency) as $rate) {
-            $this->cache->set($rate);
-        }
+        $this->getAllLatest($baseCurrency);
     }
 
     public function getRate(string $baseCurrency, string $quoteCurrency): ?ExchangeRate
@@ -46,16 +61,23 @@ final class ExchangeRateService
             );
         }
 
-        $cached = $this->cache->get($baseCurrency, $quoteCurrency);
+        $cached = $this->cache->lookup($baseCurrency, $quoteCurrency);
 
-        if ($cached !== null) {
-            return $cached;
+        if ($cached['hit']) {
+            return $cached['rate'];
+        }
+
+        $allForBase = $this->cache->getAllForBase($baseCurrency);
+        if ($allForBase !== null) {
+            return $allForBase[strtoupper($quoteCurrency)] ?? null;
         }
 
         $rate = $this->repository->findLatest($baseCurrency, $quoteCurrency);
 
         if ($rate !== null) {
             $this->cache->set($rate);
+        } else {
+            $this->cache->markMissing($baseCurrency, $quoteCurrency);
         }
 
         return $rate;

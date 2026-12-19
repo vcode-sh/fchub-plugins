@@ -101,9 +101,11 @@ final class RefreshRatesAction
      */
     private function publish(array $snapshot, string $baseCurrency, ProviderContract $provider): void
     {
+        $this->cache->deleteAllForBase($baseCurrency);
         foreach ($snapshot as $rate) {
             $this->cache->set($rate);
         }
+        delete_transient('fchub_mc_has_stale_rates');
 
         $count = count($snapshot);
         do_action('fchub_mc/rates_refreshed', $baseCurrency, $count);
@@ -219,7 +221,15 @@ final class RefreshRatesAction
             return null;
         }
 
-        $rate = trim((string) $rate);
+        if (is_float($rate)) {
+            if (!is_finite($rate) || $rate <= 0.0) {
+                return null;
+            }
+            $rate = rtrim(rtrim(sprintf('%.10F', $rate), '0'), '.');
+        } else {
+            $rate = trim((string) $rate);
+        }
+
         if ($rate === '' || !is_numeric($rate) || preg_match('/[eE]/', $rate) === 1) {
             return null;
         }
