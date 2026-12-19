@@ -55,7 +55,17 @@ describe('product_get asks for the variants it promises', () => {
 			{} as never,
 		)
 
-		expect(get.mock.calls[0]?.[1]).toMatchObject({ 'with[]': 'variants' })
+		expect(get.mock.calls[0]?.[1]).toMatchObject({ 'with[]': ['variants'] })
+	})
+
+	it('passes multiple requested relations as an array rather than a comma-joined string', async () => {
+		const { client, get } = stubClient({ product: {} })
+		await toolNamed(client, 'fluentcart_product_get').handler(
+			{ product_id: 1, with: ['variants', 'detail'] } as never,
+			{} as never,
+		)
+
+		expect(get.mock.calls[0]?.[1]).toMatchObject({ 'with[]': ['variants', 'detail'] })
 	})
 })
 
@@ -159,5 +169,33 @@ describe('variant_list reads the product relation that actually filters by produ
 		expect(get).toHaveBeenCalledTimes(1)
 		expect(get.mock.calls[0]?.[0]).toBe('/products/1')
 		expect(get.mock.calls[0]?.[1]).toMatchObject({ 'with[]': 'variants' })
+	})
+
+	it('rejects non-positive page and per_page at the schema and clamps them defensively in the handler', async () => {
+		const { client } = stubClient({
+			product: {
+				variants: [
+					{ id: 1, post_id: 1, variation_title: 'First' },
+					{ id: 2, post_id: 1, variation_title: 'Second' },
+				],
+			},
+		})
+		const tool = toolNamed(client, 'fluentcart_variant_list')
+
+		expect(tool.schema.safeParse({ product_id: 1, page: 0 }).success).toBe(false)
+		expect(tool.schema.safeParse({ product_id: 1, page: -2 }).success).toBe(false)
+		expect(tool.schema.safeParse({ product_id: 1, page: 1.5 }).success).toBe(false)
+		expect(tool.schema.safeParse({ product_id: 1, per_page: 0 }).success).toBe(false)
+		expect(tool.schema.safeParse({ product_id: 1, per_page: -5 }).success).toBe(false)
+		expect(tool.schema.safeParse({ product_id: 1, page: 1, per_page: 10 }).success).toBe(true)
+
+		const result = (await tool.handler(
+			{ product_id: 1, page: 0, per_page: -3 } as never,
+			{} as never,
+		)) as { content: { text: string }[] }
+		const body = JSON.parse(result.content[0]?.text ?? '{}')
+		expect(body.page).toBe(1)
+		expect(body.per_page).toBe(1)
+		expect(body.variants).toHaveLength(1)
 	})
 })

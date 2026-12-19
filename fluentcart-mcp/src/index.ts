@@ -2,6 +2,12 @@
 
 import { createRequire } from 'node:module'
 import { parseToolsetMode } from './server.js'
+import {
+	parseHttpProfile,
+	parsePort,
+	parseTransport,
+	resolveHttpExposure,
+} from './transport/http-config.js'
 
 const require = createRequire(import.meta.url)
 const { version } = require('../package.json') as { version: string }
@@ -54,8 +60,15 @@ Documentation: https://github.com/vcode-sh/fchub-plugins/tree/main/fluentcart-mc
 	process.exit(0)
 }
 
-const transport = getFlag('transport', 'stdio')
-const mode = parseToolsetMode(getFlag('mode', ''))
+let transport: 'stdio' | 'http'
+let mode: ReturnType<typeof parseToolsetMode>
+try {
+	transport = parseTransport(getFlag('transport', 'stdio'))
+	mode = parseToolsetMode(getFlag('mode', ''))
+} catch (error) {
+	console.error(error instanceof Error ? error.message : String(error))
+	process.exit(1)
+}
 
 // CLI sub-commands (setup, etc.) only when not using transport flags
 if (transport === 'stdio' && args.length > 0 && !args[0]!.startsWith('--')) {
@@ -65,7 +78,7 @@ if (transport === 'stdio' && args.length > 0 && !args[0]!.startsWith('--')) {
 }
 
 if (transport === 'http') {
-	const port = Number.parseInt(getFlag('port', '3000'), 10)
+	const rawPort = getFlag('port', '3000')
 	const host = getFlag('host', '127.0.0.1')
 	const profile = getFlag('http-profile', 'local')
 	const allowedHosts = getFlag('allowed-hosts', process.env.FLUENTCART_MCP_ALLOWED_HOSTS ?? '')
@@ -74,9 +87,9 @@ if (transport === 'http') {
 		process.env.FLUENTCART_MCP_ALLOWED_ORIGINS ?? '',
 	)
 	const { startHttpServer } = await import('./transport/http.js')
-	const { parseHttpProfile, resolveHttpExposure } = await import('./transport/http-config.js')
 	const { installSignalShutdown } = await import('./transport/lifecycle.js')
 	try {
+		const port = parsePort(rawPort)
 		const exposure = resolveHttpExposure({
 			profile: parseHttpProfile(profile),
 			host,

@@ -122,6 +122,12 @@ describe('unknown kinds fail locally', () => {
 		expect(() => referenceDescriptor('orders')).toThrow(/UNKNOWN|Unknown/)
 	})
 
+	it('rejects prototype property names as unknown kinds', () => {
+		for (const key of ['toString', 'constructor', 'valueOf', '__proto__']) {
+			expect(() => referenceDescriptor(key)).toThrow(UnknownReferenceKindError)
+		}
+	})
+
 	it('resolves a known kind', () => {
 		expect(referenceDescriptor('labels').route).toBe('/labels')
 	})
@@ -372,6 +378,8 @@ describe('a reviewed write invalidates only its own scope', () => {
 			expect(kinds.length).toBeGreaterThan(0)
 			for (const kind of kinds) expect(REFERENCE_KINDS).toContain(kind)
 		}
+		expect(REFERENCE_INVALIDATIONS.fluentcart_tax_class_update).toEqual(['tax_classes'])
+		expect(REFERENCE_INVALIDATIONS.fluentcart_shipping_zone_reorder).toEqual(['shipping_zones'])
 	})
 
 	it('clears the affected list and leaves the others alone', async () => {
@@ -577,5 +585,41 @@ describe('resources and the tool share one fetcher', () => {
 
 		expect(client.get).toHaveBeenCalledTimes(1)
 		expect(envelope.total).toBe(3)
+	})
+
+	it('does not let one cancelled tool caller abort another concurrent reference-data caller', async () => {
+		const cache = new PrincipalScopedCache()
+		const scope = scopeFor()
+		let upstreamSignal: AbortSignal | undefined
+		let release: ((value: { data: unknown }) => void) | undefined
+		const get = vi.fn(
+			(_path: string, _params?: unknown, _isPublic?: boolean, signal?: AbortSignal) => {
+				upstreamSignal = signal
+				return new Promise<{ data: unknown }>((resolve, reject) => {
+					release = resolve
+					signal?.addEventListener('abort', () => reject(new Error('upstream aborted')), {
+						once: true,
+					})
+				})
+			},
+		)
+		const [definition] = referenceDataTools({ get } as never, { cache, scope })
+		if (!definition) throw new Error('referenceDataTools returned nothing')
+
+		const callerA = new AbortController()
+		const callerB = new AbortController()
+		const pendingA = definition.handler({ kind: 'labels' }, { signal: callerA.signal })
+		const pendingB = definition.handler({ kind: 'labels' }, { signal: callerB.signal })
+
+		callerA.abort(new Error('first caller cancelled'))
+		const resultA = await pendingA
+		expect(resultA.isError).toBe(true)
+		expect(upstreamSignal?.aborted).toBe(false)
+
+		release?.({ data: LABELS })
+		const resultB = await pendingB
+		expect(resultB.isError).toBeUndefined()
+		expect(JSON.parse(resultB.content[0]?.text ?? '{}').total).toBe(3)
+		expect(get).toHaveBeenCalledTimes(1)
 	})
 })

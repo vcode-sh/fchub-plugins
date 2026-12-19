@@ -56,7 +56,10 @@ export async function testConnection(
 		const storeName = (data.store_name as string) ?? (data.site_title as string) ?? 'Unknown Store'
 		return { ok: true, storeName }
 	} catch (error) {
-		if (error instanceof DOMException && error.name === 'AbortError') {
+		const isTimeout =
+			(error instanceof DOMException || error instanceof Error) &&
+			(error.name === 'TimeoutError' || error.name === 'AbortError')
+		if (isTimeout) {
 			return {
 				ok: false,
 				error: new FluentCartApiError('TIMEOUT', 'Connection timed out after 15 seconds'),

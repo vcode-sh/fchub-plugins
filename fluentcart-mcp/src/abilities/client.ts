@@ -103,8 +103,17 @@ async function parseJson(response: Response, context: string): Promise<unknown> 
 	}
 }
 
+function abilitiesBaseUrl(storeUrl: string): URL {
+	const parsed = new URL(storeUrl)
+	parsed.search = ''
+	parsed.hash = ''
+	// Append rather than resolve against the origin so subdirectory WordPress installs keep their path.
+	const base = parsed.toString().replace(/\/+$/, '')
+	return new URL(`${base}/wp-json/wp-abilities/v1/`)
+}
+
 export function createAbilitiesClient(config: AbilitiesClientConfig) {
-	const base = new URL('/wp-json/wp-abilities/v1/', config.url.replace(/\/+$/, ''))
+	const base = abilitiesBaseUrl(config.url)
 	const approved = config.approvedFallbackFingerprints ?? APPROVED_FALLBACK_FINGERPRINTS
 	const authorization = `Basic ${Buffer.from(`${config.username}:${config.appPassword}`).toString(
 		'base64',

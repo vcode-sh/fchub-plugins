@@ -360,6 +360,213 @@ describe('invalidation is scoped', () => {
 
 		expect(cache.peek(scope, 'reference:labels')).toBeUndefined()
 	})
+
+	it('clears matching in-flight entries on invalidate so a new read does not coalesce onto stale work', async () => {
+		const cache = new PrincipalScopedCache()
+		const scope = scopeFor('alice')
+		let releaseFirst: ((value: string) => void) | undefined
+		let calls = 0
+
+		const first = cache.getOrLoad(scope, 'reference:labels', {}, 60_000, () => {
+			calls += 1
+			return new Promise<string>((resolve) => {
+				releaseFirst = resolve
+			})
+		})
+
+		cache.invalidate(scope, 'reference:labels')
+
+		const second = cache.getOrLoad(scope, 'reference:labels', {}, 60_000, async () => {
+			calls += 1
+			return 'fresh-after-write'
+		})
+
+		expect(await second).toBe('fresh-after-write')
+		expect(calls).toBe(2)
+
+		releaseFirst?.('stale-before-write')
+		expect(await first).toBe('stale-before-write')
+		expect(cache.peek(scope, 'reference:labels')).toBe('fresh-after-write')
+	})
+})
+
+describe('per-waiter cancellation isolation', () => {
+	it('keeps a shared in-flight load alive when one of two waiters aborts', async () => {
+		const cache = new PrincipalScopedCache()
+		const scope = scopeFor('alice')
+		let loaderSignal: AbortSignal | undefined
+		let release: ((value: string) => void) | undefined
+		const loader = vi.fn((signal: AbortSignal) => {
+			loaderSignal = signal
+			return new Promise<string>((resolve) => {
+				release = resolve
+			})
+		})
+
+		const callerA = new AbortController()
+		const callerB = new AbortController()
+		const pendingA = cache.getOrLoad(scope, 'op', {}, 60_000, loader, callerA.signal)
+		const pendingB = cache.getOrLoad(scope, 'op', {}, 60_000, loader, callerB.signal)
+
+		callerA.abort(new Error('caller A left'))
+		await expect(pendingA).rejects.toThrow('caller A left')
+		expect(loaderSignal?.aborted).toBe(false)
+
+		release?.('shared-value')
+		expect(await pendingB).toBe('shared-value')
+		expect(loader).toHaveBeenCalledTimes(1)
+		expect(cache.peek(scope, 'op')).toBe('shared-value')
+	})
+
+	it('aborts the shared loader only when every active waiter aborts', async () => {
+		const cache = new PrincipalScopedCache()
+		const scope = scopeFor('alice')
+		let loaderSignal: AbortSignal | undefined
+		const loader = vi.fn(
+			(signal: AbortSignal) =>
+				new Promise<string>((_resolve, reject) => {
+					loaderSignal = signal
+					signal.addEventListener('abort', () => reject(new Error('upstream aborted')), {
+						once: true,
+					})
+				}),
+		)
+
+		const callerA = new AbortController()
+		const callerB = new AbortController()
+		const pendingA = cache.getOrLoad(scope, 'op', {}, 60_000, loader, callerA.signal)
+		const pendingB = cache.getOrLoad(scope, 'op', {}, 60_000, loader, callerB.signal)
+
+		callerA.abort(new Error('A cancelled'))
+		await expect(pendingA).rejects.toThrow('A cancelled')
+		expect(loaderSignal?.aborted).toBe(false)
+
+		callerB.abort(new Error('B cancelled'))
+		await expect(pendingB).rejects.toThrow('B cancelled')
+		expect(loaderSignal?.aborted).toBe(true)
+		expect(cache.inFlightCount).toBe(0)
+	})
+
+	it('rejects immediately without calling the loader when the signal is already aborted', async () => {
+		const cache = new PrincipalScopedCache()
+		const scope = scopeFor('alice')
+		const loader = vi.fn(async () => 'never')
+		const controller = new AbortController()
+		controller.abort(new Error('already cancelled'))
+
+		await expect(
+			cache.getOrLoad(scope, 'op', {}, 60_000, loader, controller.signal),
+		).rejects.toThrow('already cancelled')
+		expect(loader).not.toHaveBeenCalled()
+	})
+
+	it('keeps the shared load alive when a signalled waiter aborts while an unsignalled waiter remains', async () => {
+		const cache = new PrincipalScopedCache()
+		const scope = scopeFor('alice')
+		let loaderSignal: AbortSignal | undefined
+		let release: ((value: string) => void) | undefined
+		const loader = vi.fn((signal: AbortSignal) => {
+			loaderSignal = signal
+			return new Promise<string>((resolve) => {
+				release = resolve
+			})
+		})
+
+		const signalled = new AbortController()
+		const waiterA = cache.getOrLoad(scope, 'op', {}, 60_000, loader, signalled.signal)
+		const waiterB = cache.getOrLoad(scope, 'op', {}, 60_000, loader)
+
+		signalled.abort(new Error('signalled aborted'))
+		await expect(waiterA).rejects.toThrow('signalled aborted')
+		expect(loaderSignal?.aborted).toBe(false)
+
+		release?.('shared-still-alive')
+		expect(await waiterB).toBe('shared-still-alive')
+		expect(loader).toHaveBeenCalledTimes(1)
+	})
+
+	it('handles a synchronous throw from loader without leaving stale in-flight state', async () => {
+		const cache = new PrincipalScopedCache()
+		const scope = scopeFor('alice')
+		const syncBoom = (): Promise<string> => {
+			throw new Error('sync loader failure')
+		}
+
+		await expect(cache.getOrLoad(scope, 'op', {}, 60_000, syncBoom)).rejects.toThrow(
+			'sync loader failure',
+		)
+		expect(cache.inFlightCount).toBe(0)
+		expect(cache.size).toBe(0)
+	})
+
+	it('does not disturb a post-invalidation flight when an invalidated waiter aborts', async () => {
+		const cache = new PrincipalScopedCache()
+		const scope = scopeFor('alice')
+		let signal1: AbortSignal | undefined
+		let signal2: AbortSignal | undefined
+		let release2: ((value: string) => void) | undefined
+
+		const caller1 = new AbortController()
+		const first = cache.getOrLoad(
+			scope,
+			'op',
+			{},
+			60_000,
+			(signal) => {
+				signal1 = signal
+				return new Promise<string>(() => undefined)
+			},
+			caller1.signal,
+		)
+
+		cache.invalidate(scope, 'op')
+
+		const caller2 = new AbortController()
+		const second = cache.getOrLoad(
+			scope,
+			'op',
+			{},
+			60_000,
+			(signal) => {
+				signal2 = signal
+				return new Promise<string>((resolve) => {
+					release2 = resolve
+				})
+			},
+			caller2.signal,
+		)
+
+		caller1.abort(new Error('stale waiter aborted'))
+		await expect(first).rejects.toThrow('stale waiter aborted')
+		expect(signal1?.aborted).toBe(true)
+		expect(signal2?.aborted).toBe(false)
+		expect(cache.inFlightCount).toBe(1)
+
+		release2?.('fresh-value')
+		expect(await second).toBe('fresh-value')
+		expect(cache.peek(scope, 'op')).toBe('fresh-value')
+	})
+
+	it('does not register an in-flight entry if loader synchronously calls invalidate()', async () => {
+		const cache = new PrincipalScopedCache()
+		const scope = scopeFor('alice')
+		let releaseFirst: ((value: string) => void) | undefined
+
+		const first = cache.getOrLoad(scope, 'op', {}, 60_000, () => {
+			cache.invalidate(scope, 'op')
+			return new Promise<string>((resolve) => {
+				releaseFirst = resolve
+			})
+		})
+
+		expect(cache.inFlightCount).toBe(0)
+
+		const second = await cache.getOrLoad(scope, 'op', {}, 60_000, async () => 'second-value')
+		expect(second).toBe('second-value')
+		releaseFirst?.('first-value')
+		expect(await first).toBe('first-value')
+		expect(cache.peek(scope, 'op')).toBe('second-value')
+	})
 })
 
 describe('bounded retention', () => {

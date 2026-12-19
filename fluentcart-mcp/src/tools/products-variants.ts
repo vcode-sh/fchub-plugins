@@ -122,14 +122,14 @@ export function productVariantTools(client: FluentCartClient): ToolDefinition[] 
 				'filter by product_id.',
 			schema: z.object({
 				product_id: z.number().describe('Parent product ID'),
-				page: z.number().optional().describe('Page number (default: 1)'),
-				per_page: z.number().max(50).optional().describe('Results per page (max: 50)'),
+				page: z.number().int().min(1).optional().describe('Page number (default: 1)'),
+				per_page: z.number().int().min(1).max(50).optional().describe('Results per page (max: 50)'),
 			}),
 			annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
 			handler: async (client, input) => {
 				const productId = input.product_id as number
-				const page = (input.page as number) ?? 1
-				const perPage = (input.per_page as number) ?? 15
+				const page = Math.max(1, Math.trunc((input.page as number) ?? 1))
+				const perPage = Math.min(50, Math.max(1, Math.trunc((input.per_page as number) ?? 15)))
 				const trimVariants = (arr: unknown[]) =>
 					arr.map((v) => trimVariant(v as Record<string, unknown>))
 

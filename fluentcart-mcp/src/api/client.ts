@@ -9,13 +9,46 @@ export interface ApiResponse<T = unknown> {
 
 const DEFAULT_TIMEOUT = 30_000
 
+function appendArrayParam(searchParams: URLSearchParams, key: string, values: unknown[]): void {
+	const baseKey = key.endsWith('[]') ? key.slice(0, -2) : key
+	let index = 0
+	for (const entry of values) {
+		if (entry === undefined || entry === null) continue
+		if (entry instanceof Date) {
+			searchParams.append(`${baseKey}[]`, entry.toISOString())
+		} else if (typeof entry === 'object') {
+			appendQueryParam(searchParams, `${baseKey}[${index}]`, entry)
+		} else {
+			searchParams.append(`${baseKey}[]`, String(entry))
+		}
+		index += 1
+	}
+}
+
+function appendQueryParam(searchParams: URLSearchParams, key: string, value: unknown): void {
+	if (value === undefined || value === null) return
+	if (Array.isArray(value)) {
+		appendArrayParam(searchParams, key, value)
+		return
+	}
+	if (value instanceof Date) {
+		searchParams.append(key, value.toISOString())
+		return
+	}
+	if (typeof value === 'object') {
+		for (const [subKey, subValue] of Object.entries(value as Record<string, unknown>)) {
+			appendQueryParam(searchParams, `${key}[${subKey}]`, subValue)
+		}
+		return
+	}
+	searchParams.append(key, String(value))
+}
+
 function buildUrl(base: string, path: string, params?: Record<string, unknown>): URL {
 	const url = new URL(`${base}${path}`)
 	if (params) {
 		for (const [key, value] of Object.entries(params)) {
-			if (value !== undefined && value !== null) {
-				url.searchParams.set(key, String(value))
-			}
+			appendQueryParam(url.searchParams, key, value)
 		}
 	}
 	return url

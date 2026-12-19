@@ -108,6 +108,47 @@ describe('WordPress Abilities REST client', () => {
 		expect(calls[1][1]?.method).toBe('OPTIONS')
 	})
 
+	it('preserves subdirectory install paths and strips query/hash from the configured URL', async () => {
+		const subdirectoryAbility = {
+			...readAbility,
+			_links: {
+				self: [
+					{
+						href: 'https://shop.test/store/wp-json/wp-abilities/v1/abilities/fluent-cart/get-store-context',
+					},
+				],
+				'wp:action-run': [
+					{
+						href: 'https://shop.test/store/wp-json/wp-abilities/v1/abilities/fluent-cart/get-store-context/run',
+					},
+				],
+			},
+		}
+		const fetchMock = fetchFor(subdirectoryAbility)
+		globalThis.fetch = fetchMock
+
+		const abilities = createAbilitiesClient({
+			url: 'https://shop.test/store/?utm=1#section',
+			username: 'ability-user',
+			appPassword: 'ability-password',
+			approvedFallbackFingerprints: new Set([APPROVED_STORE_CONTEXT]),
+		})
+
+		await abilities.discover()
+		await abilities.execute(readAbility.name, { customer_id: 7 })
+
+		const calls = fetchMock.mock.calls as unknown as Array<[URL | string, RequestInit]>
+		expect(String(calls[0][0])).toBe(
+			'https://shop.test/store/wp-json/wp-abilities/v1/abilities?category=fluent-cart&per_page=100',
+		)
+		expect(String(calls[1][0])).toBe(
+			'https://shop.test/store/wp-json/wp-abilities/v1/abilities/fluent-cart/get-store-context/run',
+		)
+		expect(String(calls[2][0])).toBe(
+			'https://shop.test/store/wp-json/wp-abilities/v1/abilities/fluent-cart/get-store-context/run',
+		)
+	})
+
 	it('fails closed when authenticated discovery is rejected', async () => {
 		globalThis.fetch = vi.fn(async () =>
 			response(401, { code: 'rest_not_logged_in', message: 'Not logged in' }),

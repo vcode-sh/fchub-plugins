@@ -93,7 +93,7 @@ export function createAllTools(
 		...productPricingTools(client),
 		...productVariantTools(client),
 		...productCatalogTools(client),
-		...reportCoreTools(client),
+		...reportCoreTools(client, capabilities),
 		...reportInsightTools(client),
 		...orderBumpTools(client),
 		...productOptionTools(client),
@@ -108,7 +108,7 @@ export function createAllTools(
 		...miscTools(client),
 		...shippingTools(client),
 		...taxTools(client),
-		...emailNotificationTools(client),
+		...emailNotificationTools(client, capabilities),
 		...roleTools(client),
 		...fileTools(client),
 	]

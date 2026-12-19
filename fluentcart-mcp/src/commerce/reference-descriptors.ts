@@ -172,7 +172,7 @@ export class UnknownReferenceKindError extends Error {
 
 /** Resolve a kind locally. An unknown kind never reaches the network. */
 export function referenceDescriptor(kind: unknown): ReferenceDescriptor {
-	if (typeof kind !== 'string' || !(kind in REFERENCE_DESCRIPTORS)) {
+	if (typeof kind !== 'string' || !Object.hasOwn(REFERENCE_DESCRIPTORS, kind)) {
 		throw new UnknownReferenceKindError(kind)
 	}
 	return REFERENCE_DESCRIPTORS[kind as ReferenceKind]
@@ -188,10 +188,12 @@ export const REFERENCE_INVALIDATIONS: Readonly<Record<string, readonly Reference
 	fluentcart_label_create: ['labels'],
 	fluentcart_label_update_selections: ['labels'],
 	fluentcart_tax_class_create: ['tax_classes'],
+	fluentcart_tax_class_update: ['tax_classes'],
 	fluentcart_tax_class_delete: ['tax_classes'],
 	fluentcart_shipping_zone_create: ['shipping_zones'],
 	fluentcart_shipping_zone_update: ['shipping_zones'],
 	fluentcart_shipping_zone_delete: ['shipping_zones'],
+	fluentcart_shipping_zone_reorder: ['shipping_zones'],
 	fluentcart_settings_save_payment_method: ['payment_methods'],
 	fluentcart_settings_reorder_payment_methods: ['payment_methods'],
 	fluentcart_product_terms_add: ['product_categories'],

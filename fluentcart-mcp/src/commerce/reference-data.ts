@@ -107,6 +107,7 @@ export interface ReferenceDeps {
 	cache: PrincipalScopedCache
 	scope: CacheScope
 	ttlMs?: number
+	signal?: AbortSignal
 }
 
 function integer(value: unknown, field: string): number | null {
@@ -148,11 +149,12 @@ export async function fetchReferenceData(
 		referenceOperation(descriptor.kind),
 		{ route: descriptor.route },
 		deps.ttlMs ?? REFERENCE_DATA_TTL_MS,
-		async () => {
-			const response = await deps.client.get(descriptor.route)
+		async (sharedSignal) => {
+			const response = await deps.client.get(descriptor.route, undefined, undefined, sharedSignal)
 			assertWithinEmergencyCap(response.data, `${descriptor.kind} reference list`)
 			return response.data
 		},
+		deps.signal,
 	)
 
 	const warnings = new Set<string>()
@@ -196,7 +198,9 @@ export function invalidateForWrite(
 	scope: CacheScope,
 	toolName: string,
 ): ReferenceKind[] {
-	const affected = REFERENCE_INVALIDATIONS[toolName] ?? []
+	const affected = Object.hasOwn(REFERENCE_INVALIDATIONS, toolName)
+		? (REFERENCE_INVALIDATIONS[toolName] ?? [])
+		: []
 	for (const kind of affected) cache.invalidate(scope, referenceOperation(kind))
 	return [...affected]
 }

@@ -199,4 +199,43 @@ describe('cache entries belong to their request', () => {
 		expect(firstGet).toHaveBeenCalledTimes(1)
 		expect(secondGet).toHaveBeenCalledTimes(1)
 	})
+
+	it('still caches endpoint reads when an execution AbortSignal is provided', async () => {
+		const get = vi.fn().mockResolvedValue({ data: { roles: ['manager'] }, status: 200 })
+		const client = { get } as unknown as FluentCartClient
+		const roleList = createAllTools(client, {}).find((t) => t.name === 'fluentcart_role_list')
+		if (!roleList) throw new Error('fluentcart_role_list is not registered')
+
+		const firstSignal = new AbortController().signal
+		const secondSignal = new AbortController().signal
+		await roleList.handler({}, { signal: firstSignal })
+		await roleList.handler({}, { signal: secondSignal })
+
+		expect(get).toHaveBeenCalledTimes(1)
+	})
+
+	it('invalidates the underlying client cache when a custom write runs with an execution signal', async () => {
+		const get = vi
+			.fn()
+			.mockResolvedValueOnce({ data: { roles: ['manager'] }, status: 200 })
+			.mockResolvedValueOnce({ data: { roles: ['manager', 'worker'] }, status: 200 })
+		const post = vi.fn().mockResolvedValue({ data: { ok: true }, status: 200 })
+		const client = { get, post } as unknown as FluentCartClient
+		const tools = createAllTools(client, {})
+		const roleList = tools.find((t) => t.name === 'fluentcart_role_list')
+		const roleCreate = tools.find((t) => t.name === 'fluentcart_role_create')
+		if (!(roleList && roleCreate)) throw new Error('role tools are not registered')
+
+		const first = await roleList.handler({}, { signal: new AbortController().signal })
+		expect(first.content[0]?.text).not.toContain('worker')
+
+		await roleCreate.handler(
+			{ user_id: 5, role_key: 'worker' },
+			{ signal: new AbortController().signal },
+		)
+
+		const second = await roleList.handler({}, { signal: new AbortController().signal })
+		expect(second.content[0]?.text).toContain('worker')
+		expect(get).toHaveBeenCalledTimes(2)
+	})
 })

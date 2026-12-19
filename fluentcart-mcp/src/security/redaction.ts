@@ -15,7 +15,14 @@ const SENSITIVE_KEY_FRAGMENTS = [
 	'token',
 	'apikey',
 	'authorization',
-	'auth',
+	'oauth',
+	'bearer',
+	'basicauth',
+	'authkey',
+	'authheader',
+	'authcode',
+	'authpass',
+	'xauth',
 	'credential',
 	'privatekey',
 	'idempotencykey',
@@ -83,7 +90,13 @@ const SERVER_INTERNALS: readonly RegExp[] = [
 const PHP_CLASS_PATH = /\b[A-Za-z_][A-Za-z0-9_]*(?:\\{1,2}[A-Za-z_][A-Za-z0-9_]*){2,}/g
 
 function isSensitiveKey(key: string): boolean {
-	const normalised = key.toLowerCase().replace(/[^a-z0-9]/g, '')
+	const segments = key
+		.replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+		.replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+		.toLowerCase()
+		.split(/[^a-z0-9]+/)
+	if (segments.includes('auth')) return true
+	const normalised = segments.join('')
 	return SENSITIVE_KEY_FRAGMENTS.some((fragment) => normalised.includes(fragment))
 }
 

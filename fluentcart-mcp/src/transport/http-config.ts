@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer'
 
 export type HttpProfile = 'local' | 'private'
+export type TransportMode = 'stdio' | 'http'
 
 export interface HttpExposureConfig {
 	profile: HttpProfile
@@ -21,6 +22,23 @@ export interface HttpExposureInput {
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', '[::1]', 'localhost'])
 const LOOPBACK_ALLOWLIST = ['localhost', '127.0.0.1', '[::1]'] as const
 const MINIMUM_KEY_BYTES = 32
+
+export function parseTransport(value: string): TransportMode {
+	if (value === 'stdio' || value === 'http') return value
+	throw new Error(`Invalid transport "${value}". Expected stdio or http.`)
+}
+
+export function parsePort(value: string): number {
+	const trimmed = value.trim()
+	if (!/^\d+$/.test(trimmed)) {
+		throw new Error(`Invalid port "${value}". Expected an integer between 0 and 65535.`)
+	}
+	const port = Number(trimmed)
+	if (!Number.isSafeInteger(port) || port < 0 || port > 65535) {
+		throw new Error(`Invalid port "${value}". Expected an integer between 0 and 65535.`)
+	}
+	return port
+}
 
 export function parseHttpProfile(value: string): HttpProfile {
 	if (value === 'local' || value === 'private') return value

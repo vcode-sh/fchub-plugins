@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { DiscoveredAbility } from '../../src/abilities/client.js'
+import { validateAbilityInput } from '../../src/abilities/schema.js'
 import { createAbilityBridgeTools } from '../../src/abilities/tools.js'
 
 const definition: DiscoveredAbility = {
@@ -78,6 +79,40 @@ describe('ability bridge tools', () => {
 		})
 		expect(valid.isError).toBeUndefined()
 		expect(calls).toBe(1)
+	})
+
+	it('rejects prototype-property names in input objects and required checks', async () => {
+		const calls = vi.fn(async () => ({ ok: true }))
+		const tools = createAbilityBridgeTools({
+			abilities: [definition],
+			execute: calls,
+		})
+		const execute = tools[2]
+
+		for (const key of ['toString', 'constructor', 'valueOf']) {
+			const result = await execute.handler({
+				ability_name: definition.name,
+				input: { [key]: 'injected' },
+			})
+			expect(result.isError).toBe(true)
+			expect(result.content[0].text).toMatch(/not declared by the discovered schema/)
+		}
+		expect(calls).not.toHaveBeenCalled()
+
+		const requiredIssues = validateAbilityInput(
+			{
+				type: 'object',
+				required: ['toString', 'constructor'],
+				properties: { toString: { type: 'string' }, constructor: { type: 'string' } },
+			},
+			{},
+		)
+		expect(requiredIssues).toEqual(['input.toString is required', 'input.constructor is required'])
+
+		const protoInput = JSON.parse('{"__proto__":{}}') as Record<string, unknown>
+		expect(validateAbilityInput(definition.inputSchema, protoInput)).toEqual([
+			'input.__proto__ is not declared by the discovered schema',
+		])
 	})
 
 	it('redacts and bounds successful upstream output', async () => {

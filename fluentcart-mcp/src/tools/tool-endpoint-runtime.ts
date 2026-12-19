@@ -55,6 +55,9 @@ function nestReportParams(
  */
 export function encodePathParameter(endpoint: string, key: string, value: unknown): string {
 	const raw = String(value ?? '')
+	if (raw === '') {
+		throw new Error(`Missing required path parameter "${key}" in ${endpoint}`)
+	}
 	if (raw === '.' || raw === '..') {
 		throw new Error(
 			`Path parameter "${key}" in ${endpoint} cannot be "${raw}"; it must identify a single record.`,
@@ -79,19 +82,44 @@ export function resolveEndpoint(
 	return { path, rest: nestReportParams(endpoint, rest) }
 }
 
+const WRAPPED_CLIENTS = new WeakMap<
+	FluentCartClient,
+	{ base: FluentCartClient; signal: AbortSignal }
+>()
+
+/** Resolve a signal-scoped wrapper back to its underlying client instance. */
+export function unwrapClient(client: FluentCartClient): FluentCartClient {
+	let current = client
+	while (WRAPPED_CLIENTS.has(current)) {
+		current = WRAPPED_CLIENTS.get(current)!.base
+	}
+	return current
+}
+
+/** Return the AbortSignal attached to a signal-scoped client wrapper, if any. */
+export function clientAbortSignal(client: FluentCartClient): AbortSignal | undefined {
+	return WRAPPED_CLIENTS.get(client)?.signal
+}
+
 /** Scope every API call to the owning MCP execution's cancellation signal. */
 export function clientWithSignal(
 	client: FluentCartClient,
 	signal: AbortSignal | undefined,
 ): FluentCartClient {
 	if (!signal) return client
-	return {
-		request: (method, path, options = {}) => client.request(method, path, { ...options, signal }),
-		get: (path, params, isPublic) => client.get(path, params, isPublic, signal),
-		post: (path, body, isPublic) => client.post(path, body, isPublic, signal),
-		put: (path, body) => client.put(path, body, signal),
-		delete: (path, params) => client.delete(path, params, signal),
+	const base = unwrapClient(client)
+	const wrapped = {
+		request: (method, path, options = {}) =>
+			base.request(method, path, { ...options, signal: options.signal ?? signal }),
+		get: (path, params, isPublic, callSignal) =>
+			base.get(path, params, isPublic, callSignal ?? signal),
+		post: (path, body, isPublic, callSignal) =>
+			base.post(path, body, isPublic, callSignal ?? signal),
+		put: (path, body, callSignal) => base.put(path, body, callSignal ?? signal),
+		delete: (path, params, callSignal) => base.delete(path, params, callSignal ?? signal),
 	} as FluentCartClient
+	WRAPPED_CLIENTS.set(wrapped, { base, signal })
+	return wrapped
 }
 
 export async function dispatchEndpointRequest(

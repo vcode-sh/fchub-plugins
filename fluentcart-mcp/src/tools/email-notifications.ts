@@ -4,7 +4,13 @@ import type { FluentCartClient } from '../api/client.js'
 import { FluentCartApiError } from '../api/errors.js'
 import type { HttpMethod } from '../api/route-normalisation.js'
 import { TTL } from '../cache.js'
-import { createTool, getTool, putTool, type ToolDefinition } from './_factory.js'
+import {
+	createTool,
+	encodePathParameter,
+	getTool,
+	putTool,
+	type ToolDefinition,
+} from './_factory.js'
 import { direct } from './endpoints.js'
 
 /**
@@ -144,7 +150,11 @@ export function emailNotificationTools(
 				status: z.string().optional().describe('Legacy alias for active'),
 			}),
 			handler: async (c, input) => {
-				const name = input.name as string
+				const name = encodePathParameter(
+					'/email-notification/enable-notification/:name',
+					'name',
+					input.name,
+				)
 				const active = (input.active as string | undefined) || (input.status as string | undefined)
 				const body: Record<string, unknown> = {}
 				if (active !== undefined) body.active = active

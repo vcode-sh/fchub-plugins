@@ -146,6 +146,19 @@ describe('testConnection', () => {
 		}
 	})
 
+	it('returns TIMEOUT on TimeoutError thrown by AbortSignal.timeout()', async () => {
+		const timeoutError = new DOMException('The operation timed out', 'TimeoutError')
+		fetchMock.mockRejectedValue(timeoutError)
+
+		const result = await testConnection('https://example.com', 'admin', 'secret')
+
+		expect(result.ok).toBe(false)
+		if (!result.ok) {
+			expect(result.error.code).toBe('TIMEOUT')
+			expect(result.error.message).toContain('timed out')
+		}
+	})
+
 	it('returns CONNECTION_ERROR on network failure', async () => {
 		fetchMock.mockRejectedValue(new Error('getaddrinfo ENOTFOUND example.com'))
 

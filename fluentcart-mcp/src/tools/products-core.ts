@@ -135,9 +135,9 @@ export function productCoreTools(client: FluentCartClient): ToolDefinition[] {
 			endpoint: '/products/:product_id',
 			query: (input) => {
 				const relations = (input.with as string[] | undefined) ?? ['variants']
-				// PHP reads `with[]=variants` as an array element; the key is passed verbatim.
+				// PHP reads repeated `with[]=...` entries as an array of literal relation keys.
 				const { with: _dropped, ...rest } = input
-				return { ...rest, 'with[]': relations.join(',') }
+				return { ...rest, 'with[]': relations }
 			},
 			transform: (data: unknown) => {
 				const resp = data as Record<string, unknown>

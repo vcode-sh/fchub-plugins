@@ -197,20 +197,42 @@ export async function startHttpService(
 					drainTimer = setTimeout(() => resolve(false), drainMs)
 					drainTimer.unref()
 				})
+				let returned = false
 				const noError = Symbol('no MCP close error')
 				let mcpError: unknown = noError
 				const mcpClosed = Promise.resolve()
 					.then(() => mcp.close())
 					.catch((error: unknown) => {
-						mcpError = error
+						if (returned) reportOperationalError(error)
+						else mcpError = error
 					})
-				const drained = await Promise.race([
-					Promise.all([stopped, mcpClosed]).then(() => true),
-					deadline,
-				])
-				if (drainTimer) clearTimeout(drainTimer)
-				if (!drained) server.closeAllConnections()
-				await stopped
+				try {
+					const drained = await Promise.race([
+						Promise.all([stopped, mcpClosed]).then(() => true),
+						deadline,
+					])
+					if (!drained) {
+						server.closeAllConnections()
+						await stopped
+						let settleTimer: NodeJS.Timeout | undefined
+						try {
+							await Promise.race([
+								mcpClosed,
+								new Promise<void>((resolve) => {
+									settleTimer = setTimeout(resolve, Math.min(drainMs, 50))
+									settleTimer.unref()
+								}),
+							])
+						} finally {
+							if (settleTimer) clearTimeout(settleTimer)
+						}
+					} else {
+						await Promise.all([stopped, mcpClosed])
+					}
+				} finally {
+					if (drainTimer) clearTimeout(drainTimer)
+					returned = true
+				}
 				if (mcpError !== noError) throw mcpError
 			})()
 			return closing

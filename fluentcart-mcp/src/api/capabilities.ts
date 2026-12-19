@@ -134,35 +134,29 @@ function nextRedirectTarget(current: URL, response: Response, origin: string): U
  * Redirects are followed by hand so a hop to another origin can be refused; automatic following
  * would let a hijacked redirect define what this server believes the store supports.
  */
-async function fetchRestRoot(rootUrl: URL): Promise<Response> {
-	const controller = new AbortController()
-	const timer = setTimeout(() => controller.abort(), DISCOVERY_TIMEOUT_MS)
+async function fetchRestRoot(rootUrl: URL, signal: AbortSignal): Promise<Response> {
 	const origin = rootUrl.origin
+	let current = rootUrl
 
-	try {
-		let current = rootUrl
+	for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+		const response = await fetch(current.toString(), {
+			method: 'GET',
+			// The REST index is public. This header set is complete rather than conditional:
+			// there is no Authorization branch here to get wrong, so an administrator
+			// credential cannot leak to a route that never needs one.
+			headers: { Accept: 'application/json' },
+			redirect: 'manual',
+			signal,
+		})
 
-		for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-			const response = await fetch(current.toString(), {
-				method: 'GET',
-				// The REST index is public. This header set is complete rather than conditional:
-				// there is no Authorization branch here to get wrong, so an administrator
-				// credential cannot leak to a route that never needs one.
-				headers: { Accept: 'application/json' },
-				redirect: 'manual',
-				signal: controller.signal,
-			})
-
-			if (!REDIRECT_STATUSES.has(response.status)) return response
-			current = nextRedirectTarget(current, response, origin)
-		}
-
-		throw new CapabilityDiscoveryError(
-			`REST index exceeded ${MAX_REDIRECTS} redirects without returning a document`,
-		)
-	} finally {
-		clearTimeout(timer)
+		if (!REDIRECT_STATUSES.has(response.status)) return response
+		await response.body?.cancel().catch(() => undefined)
+		current = nextRedirectTarget(current, response, origin)
 	}
+
+	throw new CapabilityDiscoveryError(
+		`REST index exceeded ${MAX_REDIRECTS} redirects without returning a document`,
+	)
 }
 
 /**
@@ -201,6 +195,7 @@ async function readRootDocument(response: Response, url: URL | string): Promise<
 	// been switched off wholesale. Both mean the same thing to this server — there is no evidence
 	// that FluentCart serves anything here — so the message names both rather than guessing.
 	if (response.status === 404) {
+		await response.body?.cancel().catch(() => undefined)
 		throw new CapabilityDiscoveryError(
 			`No ${FLUENT_CART_NAMESPACE} routes are registered at ${url} (HTTP 404). Either FluentCart is not active on this store, or the WordPress REST API is disabled. Check that the plugin is active and that /wp-json/ is reachable.`,
 			{ status: 404 },
@@ -208,14 +203,16 @@ async function readRootDocument(response: Response, url: URL | string): Promise<
 	}
 
 	if (!response.ok) {
+		await response.body?.cancel().catch(() => undefined)
 		throw new CapabilityDiscoveryError(
 			`REST index request failed with status ${response.status} at ${url}; cannot determine store compatibility`,
 			{ status: response.status },
 		)
 	}
 
+	const text = await response.text()
 	try {
-		return JSON.parse(await response.text())
+		return JSON.parse(text)
 	} catch {
 		throw new CapabilityDiscoveryError(
 			`REST index at ${url} did not return valid JSON; a security plugin may be hiding or rewriting it`,
@@ -291,19 +288,17 @@ export function capabilitiesFromRestIndex(document: unknown): ApiCapabilities {
  */
 export async function discoverApiCapabilities(storeUrl: string): Promise<ApiCapabilities> {
 	const rootUrl = namespaceIndexUrl(storeUrl)
-
-	let response: Response
-	try {
-		response = await fetchRestRoot(rootUrl)
-	} catch (error) {
-		toDiscoveryFailure(error, rootUrl)
-	}
+	const controller = new AbortController()
+	const timer = setTimeout(() => controller.abort(), DISCOVERY_TIMEOUT_MS)
 
 	let document: unknown
 	try {
+		const response = await fetchRestRoot(rootUrl, controller.signal)
 		document = await readRootDocument(response, rootUrl)
 	} catch (error) {
 		toDiscoveryFailure(error, rootUrl)
+	} finally {
+		clearTimeout(timer)
 	}
 
 	return capabilitiesFromRestIndex(document)

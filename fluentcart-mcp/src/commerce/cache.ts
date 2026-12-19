@@ -124,6 +124,17 @@ interface CacheEntry {
 	expiresAt: number
 }
 
+interface InFlightEntry {
+	promise: Promise<unknown>
+	controller: AbortController
+	waiters: number
+	settled: boolean
+}
+
+function toAbortError(signal: AbortSignal): unknown {
+	return signal.reason ?? new DOMException('The operation was aborted', 'AbortError')
+}
+
 export interface CacheStats {
 	hits: number
 	misses: number
@@ -148,7 +159,7 @@ export interface CacheOptions {
  */
 export class PrincipalScopedCache {
 	readonly #entries = new Map<string, CacheEntry>()
-	readonly #inFlight = new Map<string, Promise<unknown>>()
+	readonly #inFlight = new Map<string, InFlightEntry>()
 	readonly #now: () => number
 	readonly #maxEntries: number
 	#stats: CacheStats = { hits: 0, misses: 0, coalesced: 0, evictions: 0 }
@@ -183,8 +194,11 @@ export class PrincipalScopedCache {
 		operation: string,
 		args: Record<string, unknown>,
 		ttlMs: number,
-		loader: () => Promise<T>,
+		loader: (signal: AbortSignal) => Promise<T>,
+		signal?: AbortSignal,
 	): Promise<T> {
+		if (signal?.aborted) throw toAbortError(signal)
+
 		const key = cacheKey(scope, operation, args)
 
 		const entry = this.#entries.get(key)
@@ -196,26 +210,86 @@ export class PrincipalScopedCache {
 			this.#entries.delete(key)
 		}
 
-		const pending = this.#inFlight.get(key)
-		if (pending) {
+		let flight = this.#inFlight.get(key)
+		if (flight) {
 			this.#stats.coalesced += 1
-			return pending as Promise<T>
+			flight.waiters += 1
+		} else {
+			this.#stats.misses += 1
+			const generation = this.#generation
+			const controller = new AbortController()
+			const nextFlight: InFlightEntry = {
+				promise: Promise.resolve(),
+				controller,
+				waiters: 1,
+				settled: false,
+			}
+
+			let raw: Promise<T>
+			try {
+				raw = loader(controller.signal)
+			} catch (error) {
+				raw = Promise.reject(error)
+			}
+
+			nextFlight.promise = raw
+				.then((value) => {
+					// Only a resolved read is worth remembering; anything else is a transient fact.
+					if (this.#generation === generation && !controller.signal.aborted) {
+						this.#store(key, value, ttlMs)
+					}
+					return value
+				})
+				.finally(() => {
+					nextFlight.settled = true
+					if (this.#inFlight.get(key) === nextFlight) this.#inFlight.delete(key)
+				})
+
+			// Prevent unhandled rejections if every waiter aborts before the underlying loader rejects.
+			void nextFlight.promise.catch(() => undefined)
+			if (this.#generation === generation) {
+				this.#inFlight.set(key, nextFlight)
+			}
+			flight = nextFlight
 		}
 
-		this.#stats.misses += 1
-		const generation = this.#generation
-		const request = loader()
-			.then((value) => {
-				// Only a resolved read is worth remembering; anything else is a transient fact.
-				if (this.#generation === generation) this.#store(key, value, ttlMs)
-				return value
-			})
-			.finally(() => {
-				if (this.#inFlight.get(key) === request) this.#inFlight.delete(key)
-			})
+		if (!signal) return flight.promise as Promise<T>
 
-		this.#inFlight.set(key, request)
-		return request
+		const activeFlight = flight
+		return new Promise<T>((resolve, reject) => {
+			let finished = false
+			const onAbort = () => {
+				if (finished) return
+				finished = true
+				activeFlight.waiters -= 1
+				if (activeFlight.waiters <= 0 && !activeFlight.settled) {
+					if (this.#inFlight.get(key) === activeFlight) this.#inFlight.delete(key)
+					activeFlight.controller.abort(toAbortError(signal))
+				}
+				reject(toAbortError(signal))
+			}
+
+			if (signal.aborted) {
+				onAbort()
+				return
+			}
+			signal.addEventListener('abort', onAbort, { once: true })
+
+			activeFlight.promise.then(
+				(value) => {
+					if (finished) return
+					finished = true
+					signal.removeEventListener('abort', onAbort)
+					resolve(value as T)
+				},
+				(error) => {
+					if (finished) return
+					finished = true
+					signal.removeEventListener('abort', onAbort)
+					reject(error)
+				},
+			)
+		})
 	}
 
 	/** Read without loading. Present mainly so tests can assert what was stored. */
@@ -245,6 +319,11 @@ export class PrincipalScopedCache {
 			if (key.startsWith(prefix)) {
 				this.#entries.delete(key)
 				removed += 1
+			}
+		}
+		for (const key of [...this.#inFlight.keys()]) {
+			if (key.startsWith(prefix)) {
+				this.#inFlight.delete(key)
 			}
 		}
 		return removed

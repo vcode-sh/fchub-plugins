@@ -4,6 +4,7 @@ import { FluentCartApiError } from '../api/errors.js'
 import { TTL } from '../cache.js'
 import {
 	createTool,
+	encodePathParameter,
 	getTool,
 	invalidateToolCache,
 	postTool,
@@ -102,7 +103,7 @@ export function roleTools(client: FluentCartClient): ToolDefinition[] {
 				user_id: z.number().describe('WordPress user ID'),
 			}),
 			handler: async (c, input) => {
-				const key = input.key as string
+				const key = encodePathParameter('/roles/:key', 'key', input.key)
 				const userId = input.user_id as number
 				const resp = await c.delete(`/roles/${key}`, { user_id: userId })
 				invalidateToolCache(c, 'roles')

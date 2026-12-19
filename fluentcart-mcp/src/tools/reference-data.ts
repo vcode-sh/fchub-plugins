@@ -9,6 +9,7 @@ import {
 } from '../commerce/reference-data.js'
 import { createTool, type ToolDefinition } from './_factory.js'
 import type { EndpointVariant } from './endpoint-types.js'
+import { clientAbortSignal } from './tool-endpoint-runtime.js'
 
 /**
  * Every route the tool may reach. Exactly one is issued per call — whichever `kind` selects.
@@ -100,7 +101,12 @@ export function referenceDataTools(
 			routes: { kind: 'composite', variants: VARIANTS },
 			handler: async (activeClient, input) =>
 				fetchReferenceData(
-					{ client: activeClient, cache: deps.cache, scope: deps.scope },
+					{
+						client,
+						cache: deps.cache,
+						scope: deps.scope,
+						signal: clientAbortSignal(activeClient),
+					},
 					{
 						kind: input.kind,
 						search: input.search,

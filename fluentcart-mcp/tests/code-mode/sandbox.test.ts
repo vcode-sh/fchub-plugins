@@ -725,6 +725,96 @@ describe('context lifecycle', () => {
 
 		expect(recovered.json).toBe('"still here"')
 	}, 15_000)
+
+	it('disposes unsettled QuickJSDeferredPromise handles before tearing down the context', async () => {
+		const { default: RELEASE_ASYNC } = await import('@jitl/quickjs-wasmfile-release-asyncify')
+		const { newQuickJSAsyncWASMModuleFromVariant } = await import('quickjs-emscripten-core')
+		const { runExecution } = await import('../../src/code-mode/execution.js')
+		const { CODE_MODE_LIMITS } = await import('../../src/code-mode/limits.js')
+
+		const quickjs = await newQuickJSAsyncWASMModuleFromVariant(Promise.resolve(RELEASE_ASYNC))
+		const createdDeferreds: Array<{ alive: boolean; dispose: () => void }> = []
+		const origNewContext = quickjs.newContext.bind(quickjs)
+		const wrappedQuickjs = Object.create(quickjs) as typeof quickjs
+		wrappedQuickjs.newContext = (...args: Parameters<typeof quickjs.newContext>) => {
+			const ctx = origNewContext(...args)
+			const origNewPromise = ctx.newPromise.bind(ctx)
+			ctx.newPromise = () => {
+				const deferred = origNewPromise()
+				createdDeferreds.push(deferred)
+				return deferred
+			}
+			return ctx
+		}
+
+		const never: Handler = () => new Promise(() => undefined)
+		const index = buildApiIndex([tool('fluentcart_slow', 'read', never)])
+		const result = await runExecution(
+			wrappedQuickjs,
+			// Start two host calls without awaiting either, then exit while both are still pending.
+			"void fluentcart.call('fluentcart_slow'); void fluentcart.call('fluentcart_slow'); return 'done'",
+			index,
+			{ ...CODE_MODE_LIMITS, maxWallClockMs: 500 },
+			Date.now(),
+			{ onContextCreated: () => undefined, onContextDestroyed: () => undefined },
+		)
+
+		expect(result.ok).toBe(true)
+		expect(createdDeferreds).toHaveLength(2)
+		for (const deferred of createdDeferreds) {
+			expect(deferred.alive).toBe(false)
+		}
+	}, 15_000)
+
+	it('disposes handles without unhandled rejections when deferred settlement throws', async () => {
+		const { default: RELEASE_ASYNC } = await import('@jitl/quickjs-wasmfile-release-asyncify')
+		const { newQuickJSAsyncWASMModuleFromVariant } = await import('quickjs-emscripten-core')
+		const { runExecution } = await import('../../src/code-mode/execution.js')
+		const { CODE_MODE_LIMITS } = await import('../../src/code-mode/limits.js')
+
+		const quickjs = await newQuickJSAsyncWASMModuleFromVariant(Promise.resolve(RELEASE_ASYNC))
+		const createdDeferreds: Array<{ alive: boolean; dispose: () => void }> = []
+		const origNewContext = quickjs.newContext.bind(quickjs)
+		const wrappedQuickjs = Object.create(quickjs) as typeof quickjs
+		wrappedQuickjs.newContext = (...args: Parameters<typeof quickjs.newContext>) => {
+			const ctx = origNewContext(...args)
+			const origNewPromise = ctx.newPromise.bind(ctx)
+			ctx.newPromise = () => {
+				const deferred = origNewPromise()
+				deferred.resolve = () => {
+					throw new Error('simulated VM settlement failure')
+				}
+				createdDeferreds.push(deferred)
+				return deferred
+			}
+			return ctx
+		}
+
+		const unhandled: unknown[] = []
+		const onUnhandled = (reason: unknown) => unhandled.push(reason)
+		process.on('unhandledRejection', onUnhandled)
+
+		try {
+			const index = buildApiIndex([tool('fluentcart_ping', 'read', jsonHandler({ ok: true }))])
+			const result = await runExecution(
+				wrappedQuickjs,
+				"return await fluentcart.call('fluentcart_ping')",
+				index,
+				{ ...CODE_MODE_LIMITS, maxWallClockMs: 120 },
+				Date.now(),
+				{ onContextCreated: () => undefined, onContextDestroyed: () => undefined },
+			)
+
+			// Give any stray microtasks a chance to surface as unhandledRejection.
+			await new Promise<void>((resolve) => setTimeout(resolve, 10))
+			expect(result.ok).toBe(false)
+			expect(unhandled).toEqual([])
+			expect(createdDeferreds).toHaveLength(1)
+			expect(createdDeferreds[0]?.alive).toBe(false)
+		} finally {
+			process.off('unhandledRejection', onUnhandled)
+		}
+	}, 15_000)
 })
 
 describe('startup self-test', () => {

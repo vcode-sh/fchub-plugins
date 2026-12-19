@@ -213,7 +213,7 @@
     "sh.vcode.fluentcart-mcp": {
       "generatedBy": "scripts/build-manifest.mjs",
       "packageVersion": "2.2.0",
-      "sourceTreeDigest": "sha256:1999188b66935552fe08394ddb996b364860117717045a16d7f5257d90344b30",
+      "sourceTreeDigest": "sha256:0ee75de5a4fdd7b12e136a07b83e3006f12044ab7bf5441e8c4a717874b62796",
       "release": {
         "version": "2.2.0",
         "protocols": [

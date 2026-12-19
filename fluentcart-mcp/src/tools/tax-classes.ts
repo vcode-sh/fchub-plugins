@@ -97,7 +97,9 @@ export function taxClassTools(
 
 				// Some runtimes only return a success message; enrich with class_id via list lookup.
 				const list = await c.get('/tax/classes')
-				const classes = ((list.data as Record<string, unknown>).tax_classes ?? []) as Array<
+				const data = (list.data ?? {}) as Record<string, unknown>
+				const rawClasses = data.classes ?? data.tax_classes
+				const classes = (Array.isArray(rawClasses) ? rawClasses : []) as Array<
 					Record<string, unknown>
 				>
 				const matched = classes.find((taxClass) => taxClass.title === title)

@@ -90,4 +90,85 @@ describe('server cache wiring', () => {
 			await server.close()
 		}
 	})
+
+	it('invalidates cached reference data after both custom and endpoint writes succeed', async () => {
+		vi.stubEnv('FLUENTCART_WRITE_MODE', 'reversible')
+		const fetch = vi
+			.fn()
+			// 1. initial reference read of tax_classes
+			.mockResolvedValueOnce(response({ classes: [{ id: 1, title: 'Standard' }] }))
+			// 2. custom write fluentcart_tax_class_create
+			.mockResolvedValueOnce(response({ class_id: 2, title: 'Reduced' }))
+			// 3. post-write reference read of tax_classes
+			.mockResolvedValueOnce(
+				response({
+					classes: [
+						{ id: 1, title: 'Standard' },
+						{ id: 2, title: 'Reduced' },
+					],
+				}),
+			)
+			// 4. initial reference read of shipping_zones
+			.mockResolvedValueOnce(response({ zones: [{ id: 10, name: 'EU' }] }))
+			// 5. endpoint write fluentcart_shipping_zone_create
+			.mockResolvedValueOnce(response({ id: 11, name: 'US' }))
+			// 6. post-write reference read of shipping_zones
+			.mockResolvedValueOnce(
+				response({
+					zones: [
+						{ id: 10, name: 'EU' },
+						{ id: 11, name: 'US' },
+					],
+				}),
+			)
+		vi.stubGlobal('fetch', fetch)
+
+		const ops = new Set([
+			...REFERENCE_ROUTES,
+			'POST /tax/classes',
+			'POST /shipping/zones',
+			'GET /write-invalidation-profile',
+		])
+		const caps: ApiCapabilities = {
+			operations: ops,
+			source: 'live-rest-index',
+			has: (method, path) => ops.has(`${method} ${path}`),
+		}
+		const context = resolveServerContext(caps)
+		const refTool = context.tools.find((t) => t.name === 'fluentcart_list_reference_data')
+		const createTaxClass = context.tools.find((t) => t.name === 'fluentcart_tax_class_create')
+		const createZone = context.tools.find((t) => t.name === 'fluentcart_shipping_zone_create')
+		if (!(refTool && createTaxClass && createZone)) {
+			throw new Error('Expected reference and write tools to be registered')
+		}
+
+		const firstTax = await refTool.handler(
+			{ kind: 'tax_classes' },
+			{ signal: new AbortController().signal },
+		)
+		expect(firstTax.content[0]?.text).not.toContain('Reduced')
+
+		await createTaxClass.handler({ title: 'Reduced' }, { signal: new AbortController().signal })
+
+		const secondTax = await refTool.handler(
+			{ kind: 'tax_classes' },
+			{ signal: new AbortController().signal },
+		)
+		expect(secondTax.content[0]?.text).toContain('Reduced')
+
+		const firstZones = await refTool.handler(
+			{ kind: 'shipping_zones' },
+			{ signal: new AbortController().signal },
+		)
+		expect(firstZones.content[0]?.text).not.toContain('US')
+
+		await createZone.handler({ name: 'US', region: 'US' }, { signal: new AbortController().signal })
+
+		const secondZones = await refTool.handler(
+			{ kind: 'shipping_zones' },
+			{ signal: new AbortController().signal },
+		)
+		expect(secondZones.content[0]?.text).toContain('US')
+		expect(fetch).toHaveBeenCalledTimes(6)
+	})
 })

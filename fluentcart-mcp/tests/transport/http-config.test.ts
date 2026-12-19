@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveHttpExposure } from '../../src/transport/http-config.js'
+import { parsePort, parseTransport, resolveHttpExposure } from '../../src/transport/http-config.js'
 
 const KEY = 'private-http-key-0123456789abcdef'
 
@@ -118,5 +118,24 @@ describe('HTTP exposure profiles', () => {
 				bearerKey: ' '.repeat(40),
 			}),
 		).toThrow(/FLUENTCART_MCP_API_KEY/)
+	})
+})
+
+describe('CLI transport and port validation', () => {
+	it('accepts stdio and http transports and rejects anything else', () => {
+		expect(parseTransport('stdio')).toBe('stdio')
+		expect(parseTransport('http')).toBe('http')
+		for (const bad of ['', 'sse', 'ws', 'HTTP']) {
+			expect(() => parseTransport(bad)).toThrow(/Invalid transport/)
+		}
+	})
+
+	it('accepts integer ports 0..65535 and rejects malformed or out-of-range ports', () => {
+		expect(parsePort('0')).toBe(0)
+		expect(parsePort('3000')).toBe(3000)
+		expect(parsePort('65535')).toBe(65535)
+		for (const bad of ['', '-1', '65536', 'abc', '3000abc', '3.14', 'NaN']) {
+			expect(() => parsePort(bad)).toThrow(/Invalid port/)
+		}
 	})
 })

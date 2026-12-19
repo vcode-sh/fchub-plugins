@@ -39,6 +39,61 @@ describe('redactSensitive', () => {
 		expect(redactSensitive(input)).toEqual(input)
 	})
 
+	it('preserves author metadata while still redacting real auth keys', () => {
+		const input = {
+			author: 'Jane Doe',
+			post_author: 7,
+			author_id: 7,
+			author_name: 'Jane',
+			postAuthor: 'Jane',
+			PostAuthor: 'Jane',
+			WPAuthor: 'Jane',
+			auth: 'raw-auth',
+			'x-auth': 'header-auth',
+			basic_auth: 'dXNlcjpwYXNz',
+			basicAuth: 'dXNlcjpwYXNz',
+			APIAuth: 'api-auth-secret',
+			HTTPAuth: 'http-auth-secret',
+			JWTAuth: 'jwt-auth-secret',
+			AUTHValue: 'auth-val-secret',
+			auth_header: 'Bearer xyz',
+			authKey: 'key_123',
+			authtoken: 'tok_123',
+			authorization: 'Basic abc',
+			oauth_token: 'oa_123',
+			oauth: 'oa_456',
+			bearer: 'b_123',
+		}
+
+		const output = redactSensitive(input) as Record<string, unknown>
+		expect(output.author).toBe('Jane Doe')
+		expect(output.post_author).toBe(7)
+		expect(output.author_id).toBe(7)
+		expect(output.author_name).toBe('Jane')
+		expect(output.postAuthor).toBe('Jane')
+		expect(output.PostAuthor).toBe('Jane')
+		expect(output.WPAuthor).toBe('Jane')
+		for (const sensitive of [
+			'auth',
+			'x-auth',
+			'basic_auth',
+			'basicAuth',
+			'APIAuth',
+			'HTTPAuth',
+			'JWTAuth',
+			'AUTHValue',
+			'auth_header',
+			'authKey',
+			'authtoken',
+			'authorization',
+			'oauth_token',
+			'oauth',
+			'bearer',
+		]) {
+			expect(output[sensitive], sensitive).toBe(REDACTED)
+		}
+	})
+
 	it('redacts Basic and Bearer credentials embedded in free text', () => {
 		const output = redactSensitive({
 			message: 'Request failed with Authorization: Basic dXNlcjpwYXNzd29yZA== on retry',

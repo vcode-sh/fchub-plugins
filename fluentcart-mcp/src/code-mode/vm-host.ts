@@ -86,59 +86,93 @@ function rejectWithError(
 	error: CodeModeError,
 ): void {
 	const handle = context.newError(error.message)
-	const code = context.newString(error.code)
-	context.setProp(handle, 'code', code)
-	code.dispose()
-	deferred.reject(handle)
-	handle.dispose()
+	try {
+		const code = context.newString(error.code)
+		try {
+			context.setProp(handle, 'code', code)
+		} finally {
+			code.dispose()
+		}
+		deferred.reject(handle)
+	} finally {
+		handle.dispose()
+	}
 }
 
 /**
  * Install the one and only host capability, then freeze it.
  *
- * Returns nothing on purpose: after this call there is no host-side object the caller could
- * hand to sandboxed code to widen its reach.
+ * Returns a cleanup callback that disposes any unsettled `QuickJSDeferredPromise` handles before
+ * the owning context is freed, so abandoned or timed-out calls cannot leak WASM handles.
  */
 export function installFluentCartBridge(
 	context: QuickJSAsyncContext,
 	bridge: HostBridge,
 	pristine: PristineJson,
 	live: LiveFlag,
-): void {
+): () => void {
 	const runtime = context.runtime
+	const pendingDeferreds = new Set<QuickJSDeferredPromise>()
+
+	const settleOutcome = (
+		deferred: QuickJSDeferredPromise,
+		outcome: Awaited<ReturnType<HostBridge['call']>>,
+	): void => {
+		if (!outcome.ok) {
+			rejectWithError(context, deferred, outcome.error)
+			return
+		}
+
+		const value = parseIntoVm(context, pristine, outcome.json)
+		if (value === null) {
+			rejectWithError(context, deferred, {
+				code: 'NON_JSON_RESULT',
+				message: 'The operation returned a payload that is not valid JSON.',
+			})
+			return
+		}
+		try {
+			deferred.resolve(value)
+		} finally {
+			value.dispose()
+		}
+	}
 
 	const hostFunction = context.newFunction(HOST_GLOBAL, (operationHandle, inputHandle) => {
 		const operation = readVmValue(context, pristine, operationHandle)
 		const input = readVmValue(context, pristine, inputHandle)
 		const deferred = context.newPromise()
+		pendingDeferreds.add(deferred)
 
-		void bridge.call(operation, input).then((outcome) => {
-			if (!live.value) return
-
-			if (!outcome.ok) {
-				rejectWithError(context, deferred, outcome.error)
-				return
-			}
-
-			const value = parseIntoVm(context, pristine, outcome.json)
-			if (value === null) {
-				rejectWithError(context, deferred, {
-					code: 'NON_JSON_RESULT',
-					message: 'The operation returned a payload that is not valid JSON.',
-				})
-				return
-			}
-			deferred.resolve(value)
-			value.dispose()
-		})
+		void bridge
+			.call(operation, input)
+			.then((outcome) => {
+				if (!live.value) return
+				try {
+					settleOutcome(deferred, outcome)
+					pendingDeferreds.delete(deferred)
+				} catch {
+					// Settlement can fail if the VM ran out of memory or was interrupted; dispose
+					// the deferred here so its handles never leak and never reject unhandled.
+					pendingDeferreds.delete(deferred)
+					if (live.value) deferred.dispose()
+				}
+			})
+			.catch(() => {
+				pendingDeferreds.delete(deferred)
+				if (live.value) deferred.dispose()
+			})
 
 		// Settling a deferred queues a microtask inside the VM; without draining, sandboxed code
 		// awaiting the promise would never resume.
-		void deferred.settled.then(() => {
-			if (!live.value) return
-			const jobs = runtime.executePendingJobs()
-			if (jobs.error) jobs.error.dispose()
-		})
+		void deferred.settled
+			.then(() => {
+				pendingDeferreds.delete(deferred)
+				if (!live.value) return
+				const jobs = runtime.executePendingJobs()
+				if (jobs.error) jobs.error.dispose()
+			})
+			.catch(() => undefined)
 
 		return deferred.handle
 	})
@@ -158,4 +192,11 @@ export function installFluentCartBridge(
 		throw new Error(`Failed to install the code-mode bridge: ${message}`)
 	}
 	bootstrap.value.dispose()
+
+	return () => {
+		for (const deferred of pendingDeferreds) {
+			deferred.dispose()
+		}
+		pendingDeferreds.clear()
+	}
 }

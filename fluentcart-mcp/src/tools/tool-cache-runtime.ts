@@ -1,6 +1,7 @@
 import type { FluentCartClient } from '../api/client.js'
 import type { CacheScope } from '../commerce/cache.js'
 import { PrincipalScopedCache } from '../commerce/cache.js'
+import { unwrapClient } from './tool-endpoint-runtime.js'
 
 export interface ToolCacheDeps {
 	cache: PrincipalScopedCache
@@ -16,7 +17,8 @@ export interface ToolCacheDeps {
 const CACHE_BY_CLIENT = new WeakMap<FluentCartClient, ToolCacheDeps>()
 
 export function toolCacheDeps(client: FluentCartClient): ToolCacheDeps {
-	const existing = CACHE_BY_CLIENT.get(client)
+	const root = unwrapClient(client)
+	const existing = CACHE_BY_CLIENT.get(root)
 	if (existing) return existing
 
 	const isolated = {
@@ -27,13 +29,14 @@ export function toolCacheDeps(client: FluentCartClient): ToolCacheDeps {
 			routeProfile: 'undiscovered',
 		},
 	}
-	CACHE_BY_CLIENT.set(client, isolated)
+	CACHE_BY_CLIENT.set(root, isolated)
 	return isolated
 }
 
 export function configureToolCache(client: FluentCartClient, deps?: ToolCacheDeps): void {
-	if (deps) CACHE_BY_CLIENT.set(client, deps)
-	else toolCacheDeps(client)
+	const root = unwrapClient(client)
+	if (deps) CACHE_BY_CLIENT.set(root, deps)
+	else toolCacheDeps(root)
 }
 
 export function invalidateToolCache(client: FluentCartClient, operation?: string): number {

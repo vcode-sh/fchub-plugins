@@ -72,9 +72,10 @@ export async function runExecution(
 		signal,
 	})
 	const pristine = capturePristineJson(context)
+	let disposeBridge: (() => void) | undefined
 
 	try {
-		installFluentCartBridge(context, bridge, pristine, live)
+		disposeBridge = installFluentCartBridge(context, bridge, pristine, live)
 		const result = await evaluate(context, source, {
 			bridge,
 			pristine,
@@ -104,9 +105,11 @@ export async function runExecution(
 		}
 	} finally {
 		// Order matters: stop every callback from touching the VM, cut off in-flight REST work,
-		// then free. Anything that resolves afterwards finds `live.value === false` and returns.
+		// dispose unsettled deferred handles, then free. Anything that resolves afterwards finds
+		// `live.value === false` and returns.
 		live.value = false
 		bridge.abort()
+		disposeBridge?.()
 		pristine.dispose()
 		context.dispose()
 		hooks.onContextDestroyed()

@@ -265,6 +265,62 @@ describe('discoverApiCapabilities failures', () => {
 
 		await assertion
 	})
+
+	it('keeps the discovery timeout active while reading the response body', async () => {
+		vi.useFakeTimers()
+
+		let captured: AbortSignal | undefined
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (_url: string, init: RequestInit) => {
+				captured = init.signal ?? undefined
+				return {
+					ok: true,
+					status: 200,
+					headers: new Headers(),
+					text: () =>
+						new Promise<string>((_resolve, reject) => {
+							captured?.addEventListener('abort', () => {
+								const error = new DOMException('The operation was aborted', 'AbortError')
+								reject(error)
+							})
+						}),
+				} as unknown as Response
+			}),
+		)
+
+		const promise = discoverApiCapabilities(STORE)
+		const assertion = expect(promise).rejects.toMatchObject({ code: 'TIMEOUT' })
+
+		await vi.advanceTimersByTimeAsync(9_999)
+		expect(captured?.aborted).toBe(false)
+
+		await vi.advanceTimersByTimeAsync(1)
+		expect(captured?.aborted).toBe(true)
+
+		await assertion
+	})
+
+	it('cancels redirect response bodies before following the next hop', async () => {
+		const cancel = vi.fn(async () => undefined)
+		let hop = 0
+		stubFetch(() => {
+			hop += 1
+			if (hop === 1) {
+				return {
+					ok: false,
+					status: 302,
+					headers: new Headers({ location: '/wp-json/fluent-cart/v2' }),
+					body: { cancel },
+					text: () => Promise.resolve(''),
+				} as unknown as Response
+			}
+			return jsonResponse(REST_INDEX)
+		})
+
+		await discoverApiCapabilities('http://store.test/old')
+		expect(cancel).toHaveBeenCalledTimes(1)
+	})
 })
 
 describe('capabilitiesFromRestIndex', () => {

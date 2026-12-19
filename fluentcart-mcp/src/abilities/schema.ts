@@ -196,6 +196,26 @@ function sameJson(left: unknown, right: unknown): boolean {
 	return JSON.stringify(left) === JSON.stringify(right)
 }
 
+function inspectObject(
+	schema: JsonSchema,
+	object: Record<string, unknown>,
+	path: string,
+	issues: string[],
+): void {
+	for (const required of schema.required ?? []) {
+		if (!Object.hasOwn(object, required)) issues.push(`${path}.${required} is required`)
+	}
+	const properties = schema.properties
+	for (const [key, entry] of Object.entries(object)) {
+		const child = properties && Object.hasOwn(properties, key) ? properties[key] : undefined
+		if (!child) {
+			issues.push(`${path}.${key} is not declared by the discovered schema`)
+			continue
+		}
+		inspect(child, entry, `${path}.${key}`, issues)
+	}
+}
+
 function inspect(schema: JsonSchema, value: unknown, path: string, issues: string[]): void {
 	const types = Array.isArray(schema.type)
 		? schema.type
@@ -219,18 +239,7 @@ function inspect(schema: JsonSchema, value: unknown, path: string, issues: strin
 	}
 	if (value === null || typeof value !== 'object' || Array.isArray(value)) return
 
-	const object = value as Record<string, unknown>
-	for (const required of schema.required ?? []) {
-		if (!(required in object)) issues.push(`${path}.${required} is required`)
-	}
-	for (const [key, entry] of Object.entries(object)) {
-		const child = schema.properties?.[key]
-		if (!child) {
-			issues.push(`${path}.${key} is not declared by the discovered schema`)
-			continue
-		}
-		inspect(child, entry, `${path}.${key}`, issues)
-	}
+	inspectObject(schema, value as Record<string, unknown>, path, issues)
 }
 
 /** Validate the schema vocabulary emitted by FluentCart 1.5.5 without rewriting or guessing it. */

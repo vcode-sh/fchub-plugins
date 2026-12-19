@@ -281,6 +281,80 @@ describe('createClient', () => {
 			expect(url.searchParams.has('search')).toBe(false)
 			expect(url.searchParams.has('category')).toBe(false)
 		})
+
+		it('serializes scalar arrays with PHP-compatible repeatable bracket keys', async () => {
+			const client = createClient(testConfig)
+			await client.get('/orders', {
+				payment_statuses: ['paid', 'refunded'],
+				productIds: [10, 20],
+				'with[]': ['variants', 'detail'],
+			})
+
+			const calledUrl = mockFetch.mock.calls[0][0] as string
+			const url = new URL(calledUrl)
+			expect(url.searchParams.getAll('payment_statuses[]')).toEqual(['paid', 'refunded'])
+			expect(url.searchParams.getAll('productIds[]')).toEqual(['10', '20'])
+			expect(url.searchParams.getAll('with[]')).toEqual(['variants', 'detail'])
+			expect(url.searchParams.has('payment_statuses')).toBe(false)
+			expect(url.searchParams.has('productIds')).toBe(false)
+		})
+
+		it('serializes arrays of objects and nested records with PHP bracket notation', async () => {
+			const client = createClient(testConfig)
+			await client.get('/orders/shipping_methods', {
+				country_code: 'DE',
+				order_items: [
+					{ id: 1, quantity: 2 },
+					{ id: 3, quantity: 1, meta: { fragile: true, empty: null } },
+				],
+			})
+
+			const calledUrl = mockFetch.mock.calls[0][0] as string
+			const url = new URL(calledUrl)
+			expect(url.searchParams.get('country_code')).toBe('DE')
+			expect(url.searchParams.get('order_items[0][id]')).toBe('1')
+			expect(url.searchParams.get('order_items[0][quantity]')).toBe('2')
+			expect(url.searchParams.get('order_items[1][id]')).toBe('3')
+			expect(url.searchParams.get('order_items[1][quantity]')).toBe('1')
+			expect(url.searchParams.get('order_items[1][meta][fragile]')).toBe('true')
+			expect(url.searchParams.has('order_items[1][meta][empty]')).toBe(false)
+			expect(calledUrl).not.toContain('object%20Object')
+			expect(calledUrl).not.toContain('[object Object]')
+		})
+
+		it('handles empty arrays, falsy scalars, Dates, null holes, nested arrays, and mixed arrays', async () => {
+			const client = createClient(testConfig)
+			const when = new Date('2026-01-15T12:00:00.000Z')
+			await client.get('/orders', {
+				empty: [],
+				zero: 0,
+				flag: false,
+				blank: '',
+				since: when,
+				holes: [null, 'kept', undefined, when],
+				matrix: [
+					[1, 2],
+					[3, 4],
+				],
+				mixed: ['first', { id: 9 }, 'third'],
+			})
+
+			const calledUrl = mockFetch.mock.calls[0][0] as string
+			const url = new URL(calledUrl)
+			expect(url.searchParams.has('empty')).toBe(false)
+			expect(url.searchParams.has('empty[]')).toBe(false)
+			expect(url.searchParams.get('zero')).toBe('0')
+			expect(url.searchParams.get('flag')).toBe('false')
+			expect(url.searchParams.get('blank')).toBe('')
+			expect(url.searchParams.get('since')).toBe('2026-01-15T12:00:00.000Z')
+			expect(url.searchParams.getAll('holes[]')).toEqual(['kept', '2026-01-15T12:00:00.000Z'])
+			expect(url.searchParams.getAll('matrix[0][]')).toEqual(['1', '2'])
+			expect(url.searchParams.getAll('matrix[1][]')).toEqual(['3', '4'])
+			// Mixed array preserves index 0 for 'first' and places the object at index 1 so PHP does not overwrite slot 0.
+			expect(url.searchParams.getAll('mixed[]')).toEqual(['first', 'third'])
+			expect(url.searchParams.get('mixed[1][id]')).toBe('9')
+			expect(url.searchParams.has('mixed[0][id]')).toBe(false)
+		})
 	})
 
 	describe('X-Request-Id header', () => {

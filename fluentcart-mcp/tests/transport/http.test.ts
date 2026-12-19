@@ -411,4 +411,157 @@ describe('HTTP service shutdown', () => {
 		await inFlight
 		await expect(fetch(`${handle.url}/health`)).rejects.toThrow()
 	})
+
+	it('awaits mcpClosed after forced close when connection teardown unblocks it', async () => {
+		let toolEntered: (() => void) | undefined
+		let releaseTool: (() => void) | undefined
+		let releaseMcpClose: (() => void) | undefined
+		let mcpCloseFinished = false
+		const entered = new Promise<void>((resolve) => {
+			toolEntered = resolve
+		})
+		const toolGate = new Promise<void>((resolve) => {
+			releaseTool = resolve
+		})
+		const closeGate = new Promise<void>((resolve) => {
+			releaseMcpClose = resolve
+		})
+		const factory: McpServerFactory = async () => {
+			const server = new McpServer({ name: 'unblocked-close-fixture', version: '1.0.0' })
+			server.registerTool('hang', { inputSchema: z.object({}) }, async () => {
+				toolEntered?.()
+				await toolGate
+				return { content: [{ type: 'text', text: 'released' }] }
+			})
+			const close = server.server.close.bind(server.server)
+			server.server.close = async () => {
+				await closeGate
+				await close()
+				mcpCloseFinished = true
+			}
+			return server
+		}
+		const handle = await startHttpService(factory, 0, LOCAL, { drainMs: 30 })
+		const inFlight = request(
+			handle.url,
+			{
+				jsonrpc: '2.0',
+				id: 4,
+				method: 'tools/call',
+				params: { name: 'hang', arguments: {}, _meta: MODERN_META },
+			},
+			{ Host: '127.0.0.1', 'Mcp-Method': 'tools/call', 'Mcp-Name': 'hang' },
+		)
+			.catch(() => undefined)
+			.finally(() => {
+				// Deterministic trigger: socket teardown from server.closeAllConnections() unblocks mcp.close().
+				releaseMcpClose?.()
+			})
+		await entered
+
+		try {
+			await handle.close()
+			expect(mcpCloseFinished).toBe(true)
+		} finally {
+			releaseMcpClose?.()
+			releaseTool?.()
+			await inFlight
+		}
+	})
+
+	it('propagates mcp.close() errors during forced shutdown and reports late errors after return', async () => {
+		// Case 1: mcp.close() rejects during forced shutdown (before handle.close() returns).
+		let entered1: (() => void) | undefined
+		let releaseTool1: (() => void) | undefined
+		let rejectClose1: ((error: Error) => void) | undefined
+		const started1 = new Promise<void>((resolve) => {
+			entered1 = resolve
+		})
+		const toolGate1 = new Promise<void>((resolve) => {
+			releaseTool1 = resolve
+		})
+		const closePromise1 = new Promise<void>((_resolve, reject) => {
+			rejectClose1 = reject
+		})
+		// Prevent unhandled rejection before handle.close() attaches its handler.
+		closePromise1.catch(() => undefined)
+		const failingDuringClose: McpServerFactory = async () => {
+			const server = new McpServer({ name: 'failing-close-fixture', version: '1.0.0' })
+			server.registerTool('hang', { inputSchema: z.object({}) }, async () => {
+				entered1?.()
+				await toolGate1
+				return { content: [{ type: 'text', text: 'released' }] }
+			})
+			server.server.close = (() => ({ catch: () => closePromise1 })) as never
+			return server
+		}
+		const handle1 = await startHttpService(failingDuringClose, 0, LOCAL, { drainMs: 30 })
+		const inFlight1 = request(
+			handle1.url,
+			{
+				jsonrpc: '2.0',
+				id: 5,
+				method: 'tools/call',
+				params: { name: 'hang', arguments: {}, _meta: MODERN_META },
+			},
+			{ Host: '127.0.0.1', 'Mcp-Method': 'tools/call', 'Mcp-Name': 'hang' },
+		)
+			.catch(() => undefined)
+			.finally(() => rejectClose1?.(new Error('forced shutdown MCP close failure')))
+		await started1
+		try {
+			await expect(handle1.close()).rejects.toThrow('forced shutdown MCP close failure')
+		} finally {
+			releaseTool1?.()
+			await inFlight1
+		}
+
+		// Case 2: mcp.close() stays stalled past the deadline and rejects AFTER handle.close() returns.
+		const stderr = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+		let entered2: (() => void) | undefined
+		let releaseTool2: (() => void) | undefined
+		let rejectClose2: ((error: Error) => void) | undefined
+		const started2 = new Promise<void>((resolve) => {
+			entered2 = resolve
+		})
+		const toolGate2 = new Promise<void>((resolve) => {
+			releaseTool2 = resolve
+		})
+		const closePromise2 = new Promise<void>((_resolve, reject) => {
+			rejectClose2 = reject
+		})
+		closePromise2.catch(() => undefined)
+		const failingLate: McpServerFactory = async () => {
+			const server = new McpServer({ name: 'late-failing-close-fixture', version: '1.0.0' })
+			server.registerTool('hang', { inputSchema: z.object({}) }, async () => {
+				entered2?.()
+				await toolGate2
+				return { content: [{ type: 'text', text: 'released' }] }
+			})
+			server.server.close = (() => ({ catch: () => closePromise2 })) as never
+			return server
+		}
+		const handle2 = await startHttpService(failingLate, 0, LOCAL, { drainMs: 15 })
+		const inFlight2 = request(
+			handle2.url,
+			{
+				jsonrpc: '2.0',
+				id: 6,
+				method: 'tools/call',
+				params: { name: 'hang', arguments: {}, _meta: MODERN_META },
+			},
+			{ Host: '127.0.0.1', 'Mcp-Method': 'tools/call', 'Mcp-Name': 'hang' },
+		).catch(() => undefined)
+		await started2
+		try {
+			await handle2.close()
+			rejectClose2?.(new Error('late MCP close failure'))
+			await vi.waitFor(() => expect(stderr).toHaveBeenCalled())
+			expect(stderr.mock.calls.flat().join(' ')).toContain('late MCP close failure')
+		} finally {
+			releaseTool2?.()
+			await inFlight2
+			stderr.mockRestore()
+		}
+	})
 })

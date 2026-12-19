@@ -370,7 +370,7 @@
       "finalCandidate": "AUTOMATED_CLIENT_CERTIFICATION_REQUIRED"
     }
   },
-  "sourceTreeDigest": "sha256:1999188b66935552fe08394ddb996b364860117717045a16d7f5257d90344b30",
+  "sourceTreeDigest": "sha256:0ee75de5a4fdd7b12e136a07b83e3006f12044ab7bf5441e8c4a717874b62796",
   "sourceTreeInputs": {
     "fileCount": 205,
     "declared": [
@@ -494,7 +494,7 @@
       "status": "MEASURED",
       "missingFixture": null,
       "reason": null,
-      "exposedDefinitionCount": 139,
+      "exposedDefinitionCount": 141,
       "modes": {
         "dynamic": {
           "toolCount": 3,
@@ -515,10 +515,10 @@
           "o200kTokens": 528
         },
         "full": {
-          "toolCount": 139,
-          "characters": 108828,
-          "cl100kTokens": 24457,
-          "o200kTokens": 24952
+          "toolCount": 141,
+          "characters": 110027,
+          "cl100kTokens": 24756,
+          "o200kTokens": 25258
         }
       }
     },
@@ -553,9 +553,9 @@
         },
         "full": {
           "toolCount": 150,
-          "characters": 115031,
-          "cl100kTokens": 25849,
-          "o200kTokens": 26359
+          "characters": 115084,
+          "cl100kTokens": 25866,
+          "o200kTokens": 26375
         }
       }
     },
@@ -590,9 +590,9 @@
         },
         "full": {
           "toolCount": 161,
-          "characters": 122327,
-          "cl100kTokens": 27516,
-          "o200kTokens": 28053
+          "characters": 122380,
+          "cl100kTokens": 27533,
+          "o200kTokens": 28069
         }
       }
     },
@@ -627,9 +627,9 @@
         },
         "full": {
           "toolCount": 193,
-          "characters": 160091,
-          "cl100kTokens": 35727,
-          "o200kTokens": 36504
+          "characters": 160144,
+          "cl100kTokens": 35744,
+          "o200kTokens": 36520
         }
       }
     },
@@ -664,9 +664,9 @@
         },
         "full": {
           "toolCount": 152,
-          "characters": 116692,
-          "cl100kTokens": 26243,
-          "o200kTokens": 26754
+          "characters": 116745,
+          "cl100kTokens": 26260,
+          "o200kTokens": 26770
         }
       }
     },
@@ -701,9 +701,9 @@
         },
         "full": {
           "toolCount": 163,
-          "characters": 123988,
-          "cl100kTokens": 27910,
-          "o200kTokens": 28448
+          "characters": 124041,
+          "cl100kTokens": 27927,
+          "o200kTokens": 28464
         }
       }
     },
@@ -738,9 +738,9 @@
         },
         "full": {
           "toolCount": 196,
-          "characters": 163503,
-          "cl100kTokens": 36487,
-          "o200kTokens": 37272
+          "characters": 163556,
+          "cl100kTokens": 36504,
+          "o200kTokens": 37288
         }
       }
     }

@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 import type { FluentCartClient } from '../api/client.js'
+import { invalidateForWrite } from '../commerce/reference-data.js'
 import { redactSensitive } from '../security/redaction.js'
 import type { ToolRouteMetadata } from './endpoint-types.js'
 import { auditView } from './endpoints.js'
@@ -155,6 +156,8 @@ export function createTool(client: FluentCartClient, config: CustomToolConfig): 
 		handler: async (input, execution) => {
 			try {
 				const result = await config.handler(clientWithSignal(client, execution?.signal), input)
+				const cacheDeps = toolCacheDeps(client)
+				invalidateForWrite(cacheDeps.cache, cacheDeps.scope, config.name)
 				const output = config.redactOutput === false ? result : redactSensitive(result)
 				return formatSuccess(output, {
 					context: config.name,
@@ -179,7 +182,6 @@ function createEndpointTool(
 	method: HttpMethod,
 	config: EndpointToolConfig,
 ): ToolDefinition {
-	const cacheDeps = toolCacheDeps(client)
 	const derived: ToolRouteMetadata = config.routes ?? {
 		kind: 'direct',
 		variants: [{ method, path: config.endpoint }],
@@ -198,35 +200,37 @@ function createEndpointTool(
 		route: auditView(derived),
 		handler: async (input, execution) => {
 			try {
+				const cacheDeps = toolCacheDeps(client)
 				const resolved = resolveEndpoint(config.endpoint, input)
 				const path = resolved.path
 				const rest = config.query ? config.query(resolved.rest) : resolved.rest
-				const fetcher = async () => {
+				const fetcher = async (signal?: AbortSignal) => {
 					const response = await dispatchEndpointRequest(
 						client,
 						method,
 						path,
 						rest,
 						config.isPublic,
-						execution?.signal,
+						signal,
 					)
 					return config.transform ? config.transform(response) : response
 				}
-				const data =
-					config.cache && !execution?.signal
-						? await cacheDeps.cache.getOrLoad(
-								cacheDeps.scope,
-								config.cache.key,
-								{ path, query: rest },
-								config.cache.ttlMs,
-								fetcher,
-							)
-						: await fetcher()
+				const data = config.cache
+					? await cacheDeps.cache.getOrLoad(
+							cacheDeps.scope,
+							config.cache.key,
+							{ path, query: rest },
+							config.cache.ttlMs,
+							(sharedSignal) => fetcher(sharedSignal),
+							execution?.signal,
+						)
+					: await fetcher(execution?.signal)
 				if (config.invalidates) {
 					for (const key of config.invalidates) {
 						cacheDeps.cache.invalidate(cacheDeps.scope, key)
 					}
 				}
+				invalidateForWrite(cacheDeps.cache, cacheDeps.scope, config.name)
 				// Redaction ran on every failure path and on logs, but never here — so a store that
 				// returned a secret in a SUCCESSFUL response handed it straight to the caller, while
 				// the same secret in an error body was scrubbed. `fluentcart_payment_get_settings` and
