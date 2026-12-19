@@ -147,6 +147,7 @@ final class GuidedRunProjection
             'completed_steps' => $state->nextStep,
             'total_steps' => GuidedRunPlan::stepCount($state->includesSubscriptions),
             'last_step' => $state->lastVerb === null ? null : $this->stepLabel($state->lastVerb),
+            'staged_records' => $this->stagedRecordsCount($state),
             'failure' => $this->failurePayload($state),
             'review' => $review,
             'renewal_pause' => $state->phase === GuidedRunState::AWAITING_RENEWAL_PAUSE
@@ -160,6 +161,20 @@ final class GuidedRunProjection
             'migration_exceptions' => $this->migrationExceptionPayload($this->migrationExceptionsFor($state)),
             'rollback' => $this->rollbackPreview($state),
         ];
+    }
+
+    private function stagedRecordsCount(GuidedRunState $state): int
+    {
+        if ($state->lastVerb !== 'stage') {
+            return 0;
+        }
+
+        $counts = $state->lastResult['receipt_counts'] ?? null;
+        if (!is_array($counts)) {
+            return 0;
+        }
+
+        return array_sum(array_map('intval', $counts));
     }
 
     /** @return array<string, mixed>|null */

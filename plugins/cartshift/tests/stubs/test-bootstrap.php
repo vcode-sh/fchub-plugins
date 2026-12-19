@@ -349,6 +349,14 @@ if (!function_exists('wp_cache_flush')) {
     }
 }
 
+if (!function_exists('wp_cache_delete')) {
+    function wp_cache_delete(int|string $key, string $group = ''): bool
+    {
+        $GLOBALS['_cartshift_test_cache_deletes'][] = [$key, $group];
+        return true;
+    }
+}
+
 if (!function_exists('as_schedule_single_action')) {
     function as_schedule_single_action(int $timestamp, string $hook, array $args = [], string $group = ''): int
     {

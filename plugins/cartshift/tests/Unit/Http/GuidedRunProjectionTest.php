@@ -69,6 +69,7 @@ final class GuidedRunProjectionTest extends PluginTestCase
             'completed_steps',
             'total_steps',
             'last_step',
+            'staged_records',
             'failure',
             'review',
             'renewal_pause',
@@ -370,5 +371,34 @@ final class GuidedRunProjectionTest extends PluginTestCase
         self::assertSame(2, $report['line_count']);
         self::assertStringContainsString('product history', $report['message']);
         self::assertStringNotContainsString('site-0123456789abcdef', json_encode($report, JSON_THROW_ON_ERROR));
+    }
+
+    public function testStagingRunReportsTotalStagedRecordsFromReceiptCounts(): void
+    {
+        $staging = GuidedRunState::fromArray([
+            'decided_at_utc' => '2026-08-12T12:00:00Z',
+            'evidence' => [
+                'descriptor' => 'tr-491f7178d619ae327139ae2e',
+                'package_path' => '/srv/private/package',
+                'selection_fingerprint' => str_repeat('a', 64),
+            ],
+            'failure' => null,
+            'includes_subscriptions' => false,
+            'last_result' => [
+                'state' => 'staging',
+                'receipt_counts' => ['customer' => 40, 'order' => 110, 'product' => 50],
+            ],
+            'last_verb' => 'stage',
+            'migration_exceptions' => [],
+            'next_step' => 7,
+            'operator' => 'wp-user:1',
+            'phase' => GuidedRunState::RUNNING,
+            'source_key' => 'site-0123456789abcdef',
+        ]);
+
+        $payload = (new GuidedRunProjection())->run($staging);
+
+        self::assertSame('Stage target records', $payload['last_step']);
+        self::assertSame(200, $payload['staged_records']);
     }
 }

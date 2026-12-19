@@ -28,30 +28,46 @@ final class MigrationRollback
     public function rollback(string $migrationId): array
     {
         $stats = [];
+        /** @var array<int, true> $candidateSurvivors */
+        $candidateSurvivors = [];
 
-        // Read every mapping up front. The child-table cleanup below needs parent ids
-        // that the deletion loop is about to destroy, and reading once beats reading
-        // the same rows twice.
-        $mappingsByType = [];
-
+        // Process one entity type at a time in dependency-safe order so a large
+        // migration never holds every entity type's ID-map rows in RAM at once.
         foreach (Constants::ROLLBACK_ORDER as $entityType) {
-            $mappingsByType[$entityType] = $this->idMap->getCreatedByMigration($entityType, $migrationId);
-        }
+            $mappings = $this->idMap->getCreatedByMigration($entityType, $migrationId);
 
-        // Asked now because the answer is stored on the rows the loop below is
-        // about to delete. See survivingVariantParents().
-        $survivors = $this->survivingVariantParents($mappingsByType);
-
-        // Children first, while their parents' ids are still meaningful.
-        $stats += $this->deleteOrphanChildren($mappingsByType, $migrationId);
-
-        foreach (Constants::ROLLBACK_ORDER as $entityType) {
-            $count = 0;
-
-            foreach ($mappingsByType[$entityType] as $mapping) {
-                $this->deleteRecord($entityType, (int) $mapping->fc_id);
-                $count++;
+            if ($mappings === []) {
+                continue;
             }
+
+            $parentIds = [];
+            foreach ($mappings as $mapping) {
+                $fcId = (int) $mapping->fc_id;
+                if ($fcId > 0) {
+                    $parentIds[$fcId] = true;
+                }
+            }
+            $uniqueIds = array_keys($parentIds);
+
+            // Capture parent products before deleting variations so linked
+            // products that survive rollback can have their price range refreshed.
+            if ($entityType === Constants::ENTITY_VARIATION && $uniqueIds !== []) {
+                foreach ($this->variantParentProducts($uniqueIds) as $postId) {
+                    $candidateSurvivors[$postId] = true;
+                }
+            }
+
+            // Created products are deleted below, so exclude them from survivors.
+            if ($entityType === Constants::ENTITY_PRODUCT) {
+                foreach ($uniqueIds as $doomedProductId) {
+                    unset($candidateSurvivors[$doomedProductId]);
+                }
+            }
+
+            // Children first, while their parents' ids are still meaningful.
+            $stats += $this->deleteOrphanChildrenFor($entityType, $uniqueIds, $migrationId);
+
+            $count = $this->deleteEntityRecords($entityType, $mappings);
 
             if ($count > 0) {
                 $stats[$entityType] = $count;
@@ -67,7 +83,7 @@ final class MigrationRollback
         }
 
         // Last, because it reads what is left rather than what there was.
-        $this->refreshSurvivingProducts($survivors, $migrationId);
+        $this->refreshSurvivingProducts(array_map('intval', array_keys($candidateSurvivors)), $migrationId);
 
         $this->idMap->deleteCreatedByMigration($migrationId);
 
@@ -78,60 +94,19 @@ final class MigrationRollback
     }
 
     /**
-     * The products that lose variants to this rollback but survive it.
+     * Resolve parent FluentCart product post IDs for variations about to be deleted.
      *
-     * These are the owner's own products, linked on the mapping screen rather
-     * than created by CartShift, which had orphan variants added inside them.
-     * MappingPromoter flags those variants created_by_migration = 1 precisely so
-     * rollback takes them back out — and taking them out is where the damage
-     * used to happen. Adding one recomputes `fct_product_details.min_price` and
-     * `max_price` (MigrationOrchestratorFactory::createOrphanVariant); removing
-     * one did not, so the widened range outlived the variants that justified it.
-     * A live rollback left a hand-built product quoting "up to £79.00" with a
-     * dearest surviving variant of £12.30, and nothing would ever have moved it
-     * back.
-     *
-     * Products CartShift created are excluded, and that exclusion is the whole
-     * subtlety: their `fct_product_details` row and their post are deleted a few
-     * lines below, so recomputing a range for them would be work done on a
-     * corpse. The ID map already separates the two — a created product has a
-     * created_by_migration = 1 row and a linked one does not, which is exactly
-     * what getCreatedByMigration() selects on.
-     *
-     * Read before anything is deleted: the parent is `post_id` on the variation
-     * row itself, and after the deletion loop there is nothing left to ask.
-     *
-     * @param  array<string, array<int, object>> $mappingsByType
-     * @return list<int>                         FluentCart product post IDs.
+     * @param  list<int> $variationIds
+     * @return list<int>
      */
-    private function survivingVariantParents(array $mappingsByType): array
+    private function variantParentProducts(array $variationIds): array
     {
         global $wpdb;
 
-        $variationIds = [];
-
-        foreach ($mappingsByType[Constants::ENTITY_VARIATION] ?? [] as $mapping) {
-            $fcId = (int) $mapping->fc_id;
-
-            if ($fcId > 0) {
-                $variationIds[$fcId] = true;
-            }
-        }
-
-        if ($variationIds === []) {
-            return [];
-        }
-
-        $doomed = [];
-
-        foreach ($mappingsByType[Constants::ENTITY_PRODUCT] ?? [] as $mapping) {
-            $doomed[(int) $mapping->fc_id] = true;
-        }
-
         $table = $wpdb->prefix . 'fct_product_variations';
-        $survivors = [];
+        $parentsFound = [];
 
-        foreach (array_chunk(array_keys($variationIds), Constants::ROLLBACK_DELETE_CHUNK) as $chunk) {
+        foreach (array_chunk($variationIds, Constants::ROLLBACK_DELETE_CHUNK) as $chunk) {
             $placeholders = implode(',', array_fill(0, count($chunk), '%d'));
 
             // Table name is derived from the prefix, ids are prepared. phpcs
@@ -145,13 +120,13 @@ final class MigrationRollback
             foreach ($parents as $parent) {
                 $postId = (int) $parent;
 
-                if ($postId > 0 && !isset($doomed[$postId])) {
-                    $survivors[$postId] = true;
+                if ($postId > 0) {
+                    $parentsFound[$postId] = true;
                 }
             }
         }
 
-        return array_map('intval', array_keys($survivors));
+        return array_map('intval', array_keys($parentsFound));
     }
 
     /**
@@ -217,34 +192,23 @@ final class MigrationRollback
     }
 
     /**
-     * Delete rows the migrators wrote but never mapped, keyed off their parent ids.
+     * Delete unmapped child rows keyed off one parent entity type.
      *
-     * Products, variations and orders reach the id-map; the download records,
-     * variant thumbnails, applied coupons, order meta and attribute relations hung
-     * off them do not. Without this they survive their parents as orphans, and on a
-     * re-run they accumulate. See Constants::ROLLBACK_CHILD_TABLES.
-     *
-     * @param array<string, array<int, object>> $mappingsByType
+     * @param list<int> $parentIds
      * @return array<string, int> Deleted row counts, keyed by table name.
      */
-    private function deleteOrphanChildren(array $mappingsByType, string $migrationId): array
+    private function deleteOrphanChildrenFor(string $entityType, array $parentIds, string $migrationId): array
     {
         global $wpdb;
+
+        if ($parentIds === []) {
+            return [];
+        }
 
         $stats = [];
 
         foreach (Constants::ROLLBACK_CHILD_TABLES as $spec) {
-            $parentIds = [];
-
-            foreach ($mappingsByType[$spec['parent']] ?? [] as $mapping) {
-                $fcId = (int) $mapping->fc_id;
-
-                if ($fcId > 0) {
-                    $parentIds[$fcId] = true;
-                }
-            }
-
-            if (empty($parentIds)) {
+            if ($spec['parent'] !== $entityType) {
                 continue;
             }
 
@@ -253,7 +217,7 @@ final class MigrationRollback
             $objectType = $spec['object_type'] ?? null;
             $deleted = 0;
 
-            foreach (array_chunk(array_keys($parentIds), Constants::ROLLBACK_DELETE_CHUNK) as $chunk) {
+            foreach (array_chunk($parentIds, Constants::ROLLBACK_DELETE_CHUNK) as $chunk) {
                 $placeholders = implode(',', array_fill(0, count($chunk), '%d'));
                 $args = $chunk;
 
@@ -291,37 +255,64 @@ final class MigrationRollback
     }
 
     /**
-     * Delete a single FluentCart record using the appropriate method.
+     * Delete all FluentCart records for one entity type, chunking direct table deletes.
      *
-     * Products go through wp_delete_post($id, true), which is doing more work than it
-     * looks: WordPress deletes the post's meta and its term relationships as part of
-     * the same call. So `fluent-products-gallery-image` and `_wc_product_tags`, both
-     * stored as post meta, and every category/brand/tag assignment go with the post.
-     * Only rows in FluentCart's own tables need the explicit cleanup above.
+     * Products go through wp_delete_post($id, true) so WordPress removes post meta
+     * and term relationships alongside the post. Categories and brands use wp_delete_term().
+     * Direct FluentCart table entities are deleted in chunks of ROLLBACK_DELETE_CHUNK.
+     *
+     * @param array<int, object> $mappings
      */
-    private function deleteRecord(string $entityType, int $fcId): void
+    private function deleteEntityRecords(string $entityType, array $mappings): int
     {
-        match ($entityType) {
-            Constants::ENTITY_PRODUCT => wp_delete_post($fcId, true),
-            Constants::ENTITY_CATEGORY => wp_delete_term($fcId, 'product-categories'),
-            default => $this->deleteFromTable($entityType, $fcId),
-        };
-    }
-
-    /**
-     * Delete a record from a FluentCart database table.
-     */
-    private function deleteFromTable(string $entityType, int $fcId): void
-    {
-        global $wpdb;
-
-        $table = $this->resolveTable($entityType);
-
-        if ($table === null) {
-            return;
+        if ($entityType === Constants::ENTITY_PRODUCT) {
+            foreach ($mappings as $mapping) {
+                wp_delete_post((int) $mapping->fc_id, true);
+            }
+            return count($mappings);
         }
 
-        $wpdb->delete($table, ['id' => $fcId], ['%d']);
+        if ($entityType === Constants::ENTITY_CATEGORY) {
+            foreach ($mappings as $mapping) {
+                wp_delete_term((int) $mapping->fc_id, 'product-categories');
+            }
+            return count($mappings);
+        }
+
+        if ($entityType === Constants::ENTITY_BRAND) {
+            foreach ($mappings as $mapping) {
+                wp_delete_term((int) $mapping->fc_id, 'product-brands');
+            }
+            return count($mappings);
+        }
+
+        $table = $this->resolveTable($entityType);
+        if ($table === null) {
+            return count($mappings);
+        }
+
+        global $wpdb;
+
+        $ids = [];
+        foreach ($mappings as $mapping) {
+            $fcId = (int) $mapping->fc_id;
+            if ($fcId > 0) {
+                $ids[$fcId] = true;
+            }
+        }
+
+        foreach (array_chunk(array_keys($ids), Constants::ROLLBACK_DELETE_CHUNK) as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '%d'));
+
+            // Table name is derived from the prefix and a hardcoded table constant.
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $wpdb->query($wpdb->prepare(
+                "DELETE FROM {$table} WHERE id IN ({$placeholders})",
+                ...$chunk,
+            ));
+        }
+
+        return count($mappings);
     }
 
     /**
@@ -344,6 +335,8 @@ final class MigrationRollback
             Constants::ENTITY_COUPON => $wpdb->prefix . 'fct_coupons',
             Constants::ENTITY_SUBSCRIPTION => $wpdb->prefix . 'fct_subscriptions',
             Constants::ENTITY_SHIPPING_CLASS => $wpdb->prefix . 'fct_shipping_classes',
+            Constants::ENTITY_ATTRIBUTE_GROUP => $wpdb->prefix . 'fct_atts_groups',
+            Constants::ENTITY_ATTRIBUTE_TERM => $wpdb->prefix . 'fct_atts_terms',
             default => null,
         };
     }

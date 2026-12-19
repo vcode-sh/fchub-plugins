@@ -16,6 +16,10 @@ defined('ABSPATH') || exit;
 
 final readonly class TransferCoordinator
 {
+    private const int TARGET_STATE_INSPECT_INTERVAL = 50;
+    private const float TARGET_STATE_INSPECT_SECONDS = 30.0;
+    private const int LEASE_RENEW_RECORD_INTERVAL = 25;
+
     /**
      * @param array<string, RecordWriter> $writers
      * @param array<string, RecordReconciler> $reconcilers
@@ -58,16 +62,19 @@ final readonly class TransferCoordinator
 
         $targetHash = $prepared->targetState->targetHash;
         $descriptorHash = $prepared->descriptorHash();
+        $inspectedAt = null;
         if ($state === TransferRunState::Prepared) {
             $this->boundary->acquire($targetHash, $holderId, $descriptorHash, $leaseTtl);
             $this->checked($prepared, $holderId, function () use ($prepared): void {
                 $this->journal->transition($prepared->runId, TransferRunState::Prepared, TransferRunState::Staging, true);
             });
+            $inspectedAt = microtime(true);
         } elseif ($state === TransferRunState::Interrupted) {
             $this->renewOrRecover($prepared, $holderId, $leaseTtl, $recoveryEvidenceHash);
             $this->checked($prepared, $holderId, function () use ($prepared): void {
                 $this->journal->transition($prepared->runId, TransferRunState::Interrupted, TransferRunState::Staging, true);
             });
+            $inspectedAt = microtime(true);
         } elseif ($state === TransferRunState::Staging) {
             $this->renewOrRecover($prepared, $holderId, $leaseTtl, $recoveryEvidenceHash);
             if ($recoveryEvidenceHash !== null) {
@@ -75,25 +82,58 @@ final readonly class TransferCoordinator
                     $this->journal->transition($prepared->runId, TransferRunState::Staging, TransferRunState::Interrupted);
                     $this->journal->transition($prepared->runId, TransferRunState::Interrupted, TransferRunState::Staging, true);
                 });
+                $inspectedAt = microtime(true);
             }
         } else {
             throw new \RuntimeException('transfer_run_not_stageable:' . $state->value);
         }
 
+        $leaseRenewedAt = microtime(true);
+        $leaseRenewSeconds = min($leaseTtl / 2.0, max(1.0, $leaseTtl / 3.0));
+
         try {
-            $this->flushPending($prepared, $context, $holderId);
+            if ($inspectedAt === null) {
+                $this->checked($prepared, $holderId, static fn (): null => null);
+                $inspectedAt = microtime(true);
+            }
+            $this->flushPending($prepared, $context, $holderId, $plan);
+            $stagedKeys = $this->journal->stagedRecordKeys($prepared->runId, $prepared->generation);
             $sequence = 0;
             $scheduled = 0;
+            $stagedSinceInspect = 0;
+            $stagedSinceRenew = 0;
             foreach ($plan->records as $record) {
                 ++$sequence;
-                if ($this->stageRecord($prepared, $record, $context, $holderId, $sequence)) {
+                $key = $record->identity->entityType . '|' . $record->identity->canonical();
+                if (isset($stagedKeys[$key])) {
+                    continue;
+                }
+                if ($stagedSinceRenew >= self::LEASE_RENEW_RECORD_INTERVAL
+                    || (microtime(true) - $leaseRenewedAt) >= $leaseRenewSeconds) {
+                    $this->boundary->renew($targetHash, $holderId, $descriptorHash, $leaseTtl);
+                    $leaseRenewedAt = microtime(true);
+                    $stagedSinceRenew = 0;
+                }
+                $inspectTarget = $stagedSinceInspect >= self::TARGET_STATE_INSPECT_INTERVAL
+                    || (microtime(true) - $inspectedAt) >= self::TARGET_STATE_INSPECT_SECONDS;
+                $staged = $this->stageRecord($prepared, $record, $context, $holderId, $sequence, $inspectTarget);
+                $stagedKeys[$key] = true;
+                if ($inspectTarget) {
+                    $inspectedAt = microtime(true);
+                    $stagedSinceInspect = 0;
+                }
+                if ($staged) {
                     ++$scheduled;
+                    ++$stagedSinceRenew;
+                    if (!$inspectTarget) {
+                        ++$stagedSinceInspect;
+                    }
                     if ($batchSize !== null && $scheduled >= $batchSize) {
                         break;
                     }
                 }
             }
-            if ($this->allRecordsStaged($prepared, $plan)) {
+            if ($this->allRecordsStaged($prepared, $plan, $stagedKeys)) {
                 $this->checked($prepared, $holderId, function () use ($prepared): void {
                     $this->journal->transition($prepared->runId, TransferRunState::Staging, TransferRunState::Staged);
                 });
@@ -545,9 +585,15 @@ final readonly class TransferCoordinator
         return $this->journal->state($runId);
     }
 
-    private function stageRecord(PreparedTransfer $prepared, RecordEnvelope $record, StageContext $context, string $holderId, int $sequence): bool
-    {
-        return $this->checked($prepared, $holderId, function () use ($prepared, $record, $context, $sequence): bool {
+    private function stageRecord(
+        PreparedTransfer $prepared,
+        RecordEnvelope $record,
+        StageContext $context,
+        string $holderId,
+        int $sequence,
+        bool $inspectTarget = false,
+    ): bool {
+        $execute = function () use ($prepared, $record, $context, $sequence): bool {
             $existing = $this->journal->successfulReceipt($prepared->runId, $record, $prepared->generation);
             if ($existing !== null) {
                 if (!hash_equals($record->privateContentDigest, $existing->sourceFingerprint)) {
@@ -593,33 +639,51 @@ final readonly class TransferCoordinator
             }
             $this->exportReceipt($receipt);
             return true;
-        });
+        };
+
+        if ($inspectTarget) {
+            return $this->checked($prepared, $holderId, $execute);
+        }
+
+        return $this->boundary->criticalSection(
+            $prepared->targetState->targetHash,
+            $holderId,
+            $prepared->descriptorHash(),
+            $execute,
+        );
     }
 
-    private function allRecordsStaged(PreparedTransfer $prepared, TransferPlan $plan): bool
+    /** @param array<string, true> $stagedKeys */
+    private function allRecordsStaged(PreparedTransfer $prepared, TransferPlan $plan, array $stagedKeys): bool
     {
+        if ($plan->records === []) {
+            return true;
+        }
         foreach ($plan->records as $record) {
-            if ($this->journal->successfulReceipt($prepared->runId, $record, $prepared->generation) === null) {
+            $key = $record->identity->entityType . '|' . $record->identity->canonical();
+            if (!isset($stagedKeys[$key])) {
                 return false;
             }
         }
-        return true;
+        return $this->journal->countStagedRecords($prepared->runId, $prepared->generation) >= count($plan->records);
     }
 
     private function catalogueReceipt(string $runId, TransferReceipt $productReceipt): ?TransferReceipt
     {
-        foreach ($this->catalogueReceipts($runId) as $receipt) {
-            if ($receipt->sourceIdentity !== $productReceipt->sourceIdentity) {
-                continue;
-            }
-            if ($receipt->generation !== $productReceipt->generation
-                || $receipt->sourceFingerprint !== $productReceipt->sourceFingerprint
-                || $receipt->targetIds['primary'] !== $productReceipt->targetIds['primary']) {
-                throw new \RuntimeException('catalogue_activation_receipt_conflict:' . $receipt->sourceIdentity);
-            }
-            return $receipt;
+        $receipt = $this->journal->findReceipt(
+            $runId,
+            'catalogue_status',
+            $productReceipt->sourceIdentity,
+        );
+        if ($receipt === null) {
+            return null;
         }
-        return null;
+        if ($receipt->generation !== $productReceipt->generation
+            || $receipt->sourceFingerprint !== $productReceipt->sourceFingerprint
+            || ($receipt->targetIds['primary'] ?? null) !== $productReceipt->targetIds['primary']) {
+            throw new \RuntimeException('catalogue_activation_receipt_conflict:' . $receipt->sourceIdentity);
+        }
+        return $receipt;
     }
 
     /** @return list<TransferReceipt> */
@@ -651,10 +715,18 @@ final readonly class TransferCoordinator
         }
     }
 
-    private function flushPending(PreparedTransfer $prepared, StageContext $context, string $holderId): void
+    private function flushPending(PreparedTransfer $prepared, StageContext $context, string $holderId, TransferPlan $plan): void
     {
-        foreach ($this->journal->pendingReceipts($prepared->runId) as $receipt) {
-            $this->checked($prepared, $holderId, function () use ($prepared, $context, $receipt): void {
+        $pending = $this->journal->pendingReceipts($prepared->runId);
+        if ($pending === []) {
+            return;
+        }
+        $recordsByKey = [];
+        foreach ($plan->records as $record) {
+            $recordsByKey[$record->identity->entityType . '|' . $record->identity->canonical()] = $record;
+        }
+        foreach ($pending as $receipt) {
+            $this->checked($prepared, $holderId, function () use ($prepared, $context, $receipt, $recordsByKey): void {
                 if ($receipt->filesystemOperationIds !== []) {
                     if (!$context->filesystemSaga instanceof FilesystemSagaRepository) {
                         throw new FilesystemFinalisationInterrupted('filesystem_saga_repository_unavailable');
@@ -668,6 +740,13 @@ final readonly class TransferCoordinator
                     }
                 }
                 $this->exportReceipt($receipt);
+                $record = $recordsByKey[$receipt->recordKind . '|' . $receipt->sourceIdentity] ?? null;
+                if ($record instanceof RecordEnvelope) {
+                    if (!hash_equals($record->privateContentDigest, $receipt->sourceFingerprint)) {
+                        throw new \RuntimeException('receipt_source_fingerprint_changed');
+                    }
+                    $this->reconcileReceipt($record, $receipt);
+                }
             });
         }
     }

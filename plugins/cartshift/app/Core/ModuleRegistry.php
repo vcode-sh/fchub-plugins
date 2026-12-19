@@ -34,11 +34,9 @@ final class ModuleRegistry
 
     public function boot(): void
     {
-        /** @var FeatureFlags $flags */
-        $flags = $this->container->get(FeatureFlags::class);
-
         foreach ($this->modules as $key => $module) {
-            if (! $flags->isEnabled($key)) {
+            if (! FeatureFlags::isAlwaysEnabled($key)
+                && ! $this->container->get(FeatureFlags::class)->isEnabled($key)) {
                 continue;
             }
 

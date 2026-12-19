@@ -34,15 +34,51 @@ final class GuidedSetupConfiguration
         delete_option(self::OPTION);
     }
 
+    /** Whether the current request can invoke transfer or guided workflows. */
+    public static function shouldBootForRequest(): bool
+    {
+        if (defined('WP_CLI') && WP_CLI) {
+            return true;
+        }
+
+        if (defined('REST_REQUEST') && REST_REQUEST) {
+            return true;
+        }
+
+        return function_exists('is_admin') && is_admin();
+    }
+
     /** Load saved defaults before the transfer pipelines are constructed. */
     public function boot(): void
     {
+        if ($this->alreadyConfigured()) {
+            return;
+        }
+
         $stored = get_option(self::OPTION, null);
         if ($stored === null) {
             return;
         }
 
         $this->apply($this->validate($stored));
+    }
+
+    private function alreadyConfigured(): bool
+    {
+        foreach ([
+            ConfiguredTransferEvidence::PRIVATE_DIRECTORY,
+            ConfiguredTransferEvidence::OPERATOR_ID,
+        ] as $name) {
+            if (defined($name)) {
+                continue;
+            }
+            $current = getenv($name);
+            if (!is_string($current) || $current === '') {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** @param array{private_directory:string,operator_id:string} $configuration */

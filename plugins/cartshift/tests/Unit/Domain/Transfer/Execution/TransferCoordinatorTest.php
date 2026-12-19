@@ -804,9 +804,13 @@ final class TransferCoordinatorTest extends PluginTestCase
         $coordinator->stage($plan, $this->stageContext(), 'worker-a', 300, batchSize: 1);
 
         self::assertSame(2, $writer->calls);
-        self::assertSame(1, $reconciler->calls, 'The earlier committed batch was trusted without an independent read.');
+        self::assertSame(0, $reconciler->calls, 'Already-staged exported records must be skipped in O(1) during stage rather than re-reconciling every prior batch.');
         self::assertSame(TransferRunState::Staged, $journal->state($prepared->runId));
         self::assertCount(2, $journal->receipts($prepared->runId));
+
+        $coordinator->reconcile($plan, 'worker-a', 300);
+        self::assertSame(2, $reconciler->calls);
+        self::assertSame(TransferRunState::Reconciled, $journal->state($prepared->runId));
     }
 
     public function testCatalogueReceiptExportCrashResumesWithoutPublishingTwice(): void
@@ -1007,6 +1011,196 @@ final class TransferCoordinatorTest extends PluginTestCase
         } finally {
             $this->removeTree($root);
         }
+    }
+
+    public function testStageInspectsTargetStatePerBatchRenewsLeaseAndUsesIndexedCatalogueReceiptLookup(): void
+    {
+        $records = [];
+        $decisionRows = [];
+        for ($i = 1; $i <= 30; ++$i) {
+            $record = RecordEnvelope::forPayload(1, new SourceIdentity('shop-alpha', 'product', (string) $i), [
+                'dependencies' => [],
+            ]);
+            $records[] = $record;
+            $decisionRows[] = [
+                'identity' => $record->identity->canonical(),
+                'action' => 'activate_catalogue',
+                'source_fingerprint' => $record->sourceContentDigest,
+                'target_status' => 'publish',
+                'operator' => 'owner',
+                'reason' => 'Approved for storefront publication.',
+                'decided_at' => '2026-08-10T12:00:00Z',
+            ];
+        }
+        $decisions = TransferDecisionSet::fromArray($decisionRows);
+        $prepared = PreparedTransferFixture::make($decisions->fingerprint());
+        $plan = TransferPlan::build($prepared, $records, $decisions);
+        $journal = new MemoryTransferJournal();
+        $boundary = new class extends OpenRunBoundary {
+            public int $renewCalls = 0;
+
+            public function renew(string $targetFingerprint, string $holderId, string $descriptorHash, int $ttl): void
+            {
+                ++$this->renewCalls;
+            }
+        };
+        $inspector = new class($prepared->targetState) implements TargetStateInspector {
+            public int $inspectCalls = 0;
+
+            public function __construct(private readonly TargetStateFingerprint $state) {}
+
+            public function inspect(): TargetStateFingerprint
+            {
+                ++$this->inspectCalls;
+                return $this->state;
+            }
+        };
+        $activator = new RecordingCatalogueActivator();
+        $coordinator = new TransferCoordinator(
+            $journal,
+            new FailingOnceReceiptExporter(false),
+            $boundary,
+            $inspector,
+            ['product' => new RecordingWriter()],
+            ['product' => new RecordingReconciler()],
+        );
+
+        $coordinator->stage($plan, $this->stageContext(), 'worker-a', 300);
+
+        self::assertSame(TransferRunState::Staged, $journal->state($prepared->runId));
+        self::assertSame(2, $inspector->inspectCalls, 'Target state must be inspected once at batch entry and once at Staged transition, not per record.');
+        self::assertGreaterThanOrEqual(1, $boundary->renewCalls, 'Stage loop must periodically renew the lease for long runs.');
+
+        $coordinator->reconcile($plan, 'worker-a', 300);
+        $coordinator->promote($prepared, 'worker-a', 300);
+
+        $receiptsCallsBefore = $journal->receiptsCalls;
+        $findReceiptCallsBefore = $journal->findReceiptCalls;
+        $coordinator->activateCatalogue($plan, 'worker-a', 300, $activator);
+
+        self::assertSame(
+            1,
+            $journal->receiptsCalls - $receiptsCallsBefore,
+            'activateCatalogue() must not reload the entire outbox per product.',
+        );
+        self::assertSame(
+            30,
+            $journal->findReceiptCalls - $findReceiptCallsBefore,
+            'catalogueReceipt() must use indexed findReceipt() lookups.',
+        );
+    }
+
+    public function testCatalogueReceiptRejectsCrossGenerationStatusReceiptConflict(): void
+    {
+        $record = RecordEnvelope::forPayload(1, new SourceIdentity('shop-alpha', 'product', '501'), [
+            'dependencies' => [],
+        ]);
+        $decisions = TransferDecisionSet::fromArray([[
+            'identity' => $record->identity->canonical(),
+            'action' => 'activate_catalogue',
+            'source_fingerprint' => $record->sourceContentDigest,
+            'target_status' => 'publish',
+            'operator' => 'owner',
+            'reason' => 'Approved for storefront publication.',
+            'decided_at' => '2026-08-10T12:00:00Z',
+        ]]);
+        $prepared = PreparedTransferFixture::make($decisions->fingerprint(), generation: 2);
+        $plan = TransferPlan::build($prepared, [$record], $decisions);
+        $journal = new MemoryTransferJournal();
+        $coordinator = new TransferCoordinator(
+            $journal,
+            new FailingOnceReceiptExporter(false),
+            new OpenRunBoundary(),
+            new FixedTargetStateInspector($prepared->targetState),
+            ['product' => new RecordingWriter()],
+            ['product' => new RecordingReconciler()],
+        );
+
+        $coordinator->stage($plan, $this->stageContext(2), 'worker-a', 300);
+        $coordinator->reconcile($plan, 'worker-a', 300);
+        $coordinator->promote($prepared, 'worker-a', 300);
+
+        // Inject a stale generation-1 catalogue_status receipt for the same run and product.
+        $staleStatus = new TransferReceipt(
+            $prepared->runId,
+            'catalogue_status',
+            $record->identity->canonical(),
+            1,
+            $record->privateContentDigest,
+            'catalogue_status',
+            ['primary' => 901],
+            str_repeat('d', 64),
+            str_repeat('e', 64),
+            1_000_001,
+            '2026-08-10T12:00:00Z',
+            '2026-08-10T12:00:01Z',
+        );
+        $journal->commitReceipt($staleStatus);
+        $journal->markReceiptExported($staleStatus);
+
+        $this->expectExceptionMessage('catalogue_activation_receipt_conflict:' . $record->identity->canonical());
+        $coordinator->activateCatalogue($plan, 'worker-a', 300, new RecordingCatalogueActivator());
+    }
+
+    public function testStageTransitionsToStagedWhenRecordAlreadyVerifiedInsideStageRecord(): void
+    {
+        $record = RecordEnvelope::forPayload(1, new SourceIdentity('shop-alpha', 'product', '601'), [
+            'dependencies' => [],
+        ]);
+        $prepared = PreparedTransferFixture::make();
+        $plan = $this->plan($prepared, [$record]);
+
+        // Simulate a receipt that appears after stagedRecordKeys() was read (race or
+        // external commit) so stageRecord() returns false after verifying it.
+        $existingReceipt = new TransferReceipt(
+            $prepared->runId,
+            'product',
+            $record->identity->canonical(),
+            1,
+            $record->privateContentDigest,
+            'created',
+            ['primary' => 901],
+            null,
+            str_repeat('a', 64),
+            1,
+            '2026-08-10T12:00:00Z',
+            '2026-08-10T12:00:01Z',
+        );
+        $journal = new class($existingReceipt) extends MemoryTransferJournal {
+            public function __construct(private readonly TransferReceipt $lateReceipt) {}
+
+            public function stagedRecordKeys(string $runId, int $generation): array
+            {
+                return [];
+            }
+
+            public function successfulReceipt(string $runId, RecordEnvelope $record, int $generation): ?TransferReceipt
+            {
+                return $this->lateReceipt;
+            }
+
+            public function countStagedRecords(string $runId, int $generation): int
+            {
+                return 1;
+            }
+        };
+
+        $writer = new RecordingWriter();
+        $reconciler = new RecordingReconciler();
+        $coordinator = new TransferCoordinator(
+            $journal,
+            new FailingOnceReceiptExporter(false),
+            new OpenRunBoundary(),
+            new FixedTargetStateInspector($prepared->targetState),
+            ['product' => $writer],
+            ['product' => $reconciler],
+        );
+
+        $coordinator->stage($plan, $this->stageContext(), 'worker-a', 1);
+
+        self::assertSame(0, $writer->calls);
+        self::assertSame(1, $reconciler->calls);
+        self::assertSame(TransferRunState::Staged, $journal->state($prepared->runId));
     }
 
     private function stageContext(int $generation = 1): StageContext
@@ -1239,8 +1433,10 @@ final class FailingNthReceiptExporter implements ReceiptExporter
     }
 }
 
-final class MemoryTransferJournal implements TransferJournal
+class MemoryTransferJournal implements TransferJournal
 {
+    public int $receiptsCalls = 0;
+    public int $findReceiptCalls = 0;
     /** @var array<string, array{prepared: PreparedTransfer, state: TransferRunState, resume: ?TransferRunState, attempt: int}> */
     private array $runs = [];
     /** @var array<string, TransferReceipt> */
@@ -1277,7 +1473,33 @@ final class MemoryTransferJournal implements TransferJournal
 
     public function successfulReceipt(string $runId, RecordEnvelope $record, int $generation): ?TransferReceipt
     {
-        return $this->receipts[$record->identity->entityType . '|' . $record->identity->canonical()] ?? null;
+        return $this->findReceipt($runId, $record->identity->entityType, $record->identity->canonical(), $generation);
+    }
+
+    public function findReceipt(string $runId, string $recordKind, string $sourceIdentity, ?int $generation = null): ?TransferReceipt
+    {
+        ++$this->findReceiptCalls;
+        $receipt = $this->receipts[$recordKind . '|' . $sourceIdentity] ?? null;
+        if ($receipt === null || $receipt->runId !== $runId || ($generation !== null && $receipt->generation !== $generation)) {
+            return null;
+        }
+        return $receipt;
+    }
+
+    public function stagedRecordKeys(string $runId, int $generation): array
+    {
+        $keys = [];
+        foreach ($this->receipts as $key => $receipt) {
+            if ($receipt->runId === $runId && $receipt->generation === $generation && $receipt->recordKind !== 'catalogue_status') {
+                $keys[$key] = true;
+            }
+        }
+        return $keys;
+    }
+
+    public function countStagedRecords(string $runId, int $generation): int
+    {
+        return count($this->stagedRecordKeys($runId, $generation));
     }
 
     public function commitReceipt(TransferReceipt $receipt): void
@@ -1293,7 +1515,11 @@ final class MemoryTransferJournal implements TransferJournal
     }
 
     public function markReceiptExported(TransferReceipt $receipt): void { $this->exported[$receipt->recordKind . '|' . $receipt->sourceIdentity] = true; }
-    public function receipts(string $runId): array { return array_values($this->receipts); }
+    public function receipts(string $runId): array
+    {
+        ++$this->receiptsCalls;
+        return array_values($this->receipts);
+    }
     public function removeReceipt(string $recordKind, string $sourceIdentity): void
     {
         unset($this->receipts[$recordKind . '|' . $sourceIdentity]);

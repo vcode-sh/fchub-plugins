@@ -17,7 +17,7 @@ final class PluginBootstrap
     public static function boot(): void
     {
         $container = new Container();
-        $container->instance(FeatureFlags::class, FeatureFlags::fromWordPress());
+        $container->singleton(FeatureFlags::class, static fn (): FeatureFlags => FeatureFlags::fromWordPress());
 
         $registry = new ModuleRegistry($container);
         $container->instance(ModuleRegistry::class, $registry);

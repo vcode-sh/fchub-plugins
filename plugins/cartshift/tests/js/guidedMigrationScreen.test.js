@@ -690,6 +690,67 @@ describe('GuidedMigrationScreen', () => {
     expect(wrapper.find('[data-test="run-review"]').exists()).toBe(true);
   });
 
+  it('drives more than twenty batched staging requests to completion when staged_records advances', async () => {
+    const payload = status({
+      run: {
+        phase: 'running',
+        completed_steps: 7,
+        total_steps: 12,
+        last_step: 'Prepare target records',
+        staged_records: 0,
+      },
+    });
+    const batches = Array.from({ length: 24 }, (_, index) => ({
+      phase: 'running',
+      completed_steps: 7,
+      total_steps: 12,
+      last_step: 'Stage target records',
+      staged_records: (index + 1) * 50,
+    }));
+    payload.startResults = [
+      ...batches,
+      { phase: 'running', completed_steps: 8, total_steps: 12, last_step: 'Stage target records', staged_records: 1250 },
+      { phase: 'running', completed_steps: 9, total_steps: 12, last_step: 'Verify staged records', staged_records: 0 },
+      { phase: 'completed', completed_steps: 12, total_steps: 12, last_step: 'Finish the migration', staged_records: 0 },
+    ];
+    serve(payload);
+    const wrapper = mountScreen();
+    await flushPromises();
+
+    await wrapper.find('[data-test="start"]').trigger('click');
+    await flushPromises();
+
+    const startCalls = apiMock.mock.calls.filter(([method, endpoint]) => method === 'POST' && endpoint === 'migration/start');
+    expect(startCalls).toHaveLength(27);
+    expect(wrapper.text()).toContain('Migration complete');
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it('aborts when a running staging request makes zero forward progress', async () => {
+    const payload = status({
+      run: {
+        phase: 'running',
+        completed_steps: 7,
+        total_steps: 12,
+        last_step: 'Stage target records',
+        staged_records: 50,
+      },
+    });
+    payload.startResults = [
+      { phase: 'running', completed_steps: 7, total_steps: 12, last_step: 'Stage target records', staged_records: 50 },
+    ];
+    serve(payload);
+    const wrapper = mountScreen();
+    await flushPromises();
+
+    await wrapper.find('[data-test="start"]').trigger('click');
+    await flushPromises();
+
+    const startCalls = apiMock.mock.calls.filter(([method, endpoint]) => method === 'POST' && endpoint === 'migration/start');
+    expect(startCalls).toHaveLength(1);
+    expect(wrapper.find('[role="alert"]').text()).toContain('could not continue');
+  });
+
   it('uses one explicit action to confirm paused renewals and continue the saved migration', async () => {
     const payload = status({
       run: {

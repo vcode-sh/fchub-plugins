@@ -441,6 +441,49 @@ final class IdMapRepositoryTest extends PluginTestCase
         }
     }
 
+    public function testStoreRevertsMemoEntryWhenTransactionRollsBack(): void
+    {
+        $repo = new IdMapRepository();
+
+        \CartShift\Support\DatabaseTransaction::begin();
+        $repo->store(Constants::ENTITY_ORDER, '901', 7001, 'mig-tx');
+        $this->assertSame(7001, $repo->getFcId(Constants::ENTITY_ORDER, '901'));
+
+        \CartShift\Support\DatabaseTransaction::rollback();
+
+        $this->assertNull(
+            $repo->getFcId(Constants::ENTITY_ORDER, '901'),
+            'A rolled-back store() must not poison the in-request memo with a phantom FC ID.',
+        );
+    }
+
+    public function testStoreRestoresPreviouslyMemoisedMissWhenTransactionRollsBack(): void
+    {
+        $repo = new IdMapRepository();
+
+        $this->assertNull($repo->getFcId(Constants::ENTITY_ORDER, '902'));
+
+        \CartShift\Support\DatabaseTransaction::begin();
+        $repo->store(Constants::ENTITY_ORDER, '902', 7002, 'mig-tx');
+        $this->assertSame(7002, $repo->getFcId(Constants::ENTITY_ORDER, '902'));
+
+        \CartShift\Support\DatabaseTransaction::rollback();
+
+        $this->assertNull($repo->getFcId(Constants::ENTITY_ORDER, '902'));
+    }
+
+    public function testFlushRuntimeCacheFlushesIdMapMemo(): void
+    {
+        $this->seedRow(Constants::ENTITY_PRODUCT, '55', 550);
+        $repo = new IdMapRepository();
+        $this->assertSame(550, $repo->getFcId(Constants::ENTITY_PRODUCT, '55'));
+
+        $GLOBALS['_cartshift_test_id_map_rows'] = [];
+        \CartShift\Domain\Migration\MigrationOrchestrator::flushRuntimeCache($repo);
+
+        $this->assertNull($repo->getFcId(Constants::ENTITY_PRODUCT, '55'));
+    }
+
     private function seedRow(
         string $entityType,
         string $wcId,

@@ -19,6 +19,10 @@ interface TransferJournal
     public function failedFrom(string $runId): ?TransferRunState;
     public function transition(string $runId, TransferRunState $expected, TransferRunState $next, bool $newAttempt = false): void;
     public function successfulReceipt(string $runId, RecordEnvelope $record, int $generation): ?TransferReceipt;
+    public function findReceipt(string $runId, string $recordKind, string $sourceIdentity, ?int $generation = null): ?TransferReceipt;
+    /** @return array<string, true> */
+    public function stagedRecordKeys(string $runId, int $generation): array;
+    public function countStagedRecords(string $runId, int $generation): int;
     public function commitReceipt(TransferReceipt $receipt): void;
     /** @return list<TransferReceipt> */
     public function pendingReceipts(string $runId): array;

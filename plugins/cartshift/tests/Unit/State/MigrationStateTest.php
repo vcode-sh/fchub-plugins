@@ -151,6 +151,7 @@ final class MigrationStateTest extends PluginTestCase
     public function testIsCancelledAlwaysReadsFresh(): void
     {
         $this->state->start(['product']);
+        $GLOBALS['_cartshift_test_cache_deletes'] = [];
 
         $reads = $this->countOptionReads(function (): void {
             $this->state->isCancelled();
@@ -159,6 +160,46 @@ final class MigrationStateTest extends PluginTestCase
         });
 
         $this->assertSame(3, $reads);
+        $this->assertSame(
+            [
+                ['cartshift_migration_state', 'options'],
+                ['cartshift_migration_state', 'options'],
+                ['cartshift_migration_state', 'options'],
+            ],
+            $GLOBALS['_cartshift_test_cache_deletes'],
+            'isCancelled() must evict the options object-cache key before reading so persistent caches cannot serve stale running state.',
+        );
+    }
+
+    public function testCommitBatchProgressUpdatesProgressOffsetAndCursorAtomically(): void
+    {
+        $this->state->start(['order']);
+
+        $this->state->commitBatchProgress('order', 50, 200, 3, 1, 50, true, 1050);
+
+        $current = $this->state->getCurrent();
+        $this->assertSame(50, $current['entities']['order']['processed']);
+        $this->assertSame(200, $current['entities']['order']['total']);
+        $this->assertSame(3, $current['entities']['order']['skipped']);
+        $this->assertSame(1, $current['entities']['order']['errors']);
+        $this->assertSame(50, $current['current_offset']);
+        $this->assertSame(1050, $this->state->getEntityCursor('order'));
+    }
+
+    public function testCommitBatchProgressDoesNotOverwriteConcurrentCancellation(): void
+    {
+        $this->state->start(['order']);
+        $this->state->getCurrent();
+
+        // Another request cancels while this request is finishing a batch.
+        $option = $GLOBALS['_cartshift_test_options']['cartshift_migration_state'];
+        $option['status'] = 'cancelled';
+        $GLOBALS['_cartshift_test_options']['cartshift_migration_state'] = $option;
+
+        $this->state->commitBatchProgress('order', 5, 10, 0, 0, 5, true, 105);
+
+        $this->assertSame('cancelled', $GLOBALS['_cartshift_test_options']['cartshift_migration_state']['status']);
+        $this->assertTrue($this->state->isCancelled());
     }
 
     /**

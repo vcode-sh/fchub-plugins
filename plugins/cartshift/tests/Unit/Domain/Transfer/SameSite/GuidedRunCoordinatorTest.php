@@ -82,6 +82,44 @@ final class GuidedRunCoordinatorTest extends PluginTestCase
         self::assertSame('tr-491f7178d619ae327139ae2e', $finished->evidence->descriptor);
     }
 
+    public function testBatchedStageRemainsOnStageStepUntilStateTransitionsToStaged(): void
+    {
+        $stageCalls = 0;
+        $seenBatchSizes = [];
+        $workspace = $this->workspace;
+        $coordinator = $this->coordinator(static function (GuidedStep $step) use (&$stageCalls, &$seenBatchSizes, $workspace): array {
+            if ($step->verb === 'stage') {
+                ++$stageCalls;
+                $seenBatchSizes[] = $step->arguments['batch-size'] ?? null;
+
+                return ['state' => $stageCalls === 1 ? 'staging' : 'staged'];
+            }
+
+            return match ($step->verb) {
+                'compatibility' => ['ready' => true],
+                'audit' => ['selection_fingerprint' => str_repeat('a', 64)],
+                'propose-decisions' => [
+                    'status' => 'owner_review_required',
+                    'blockers' => [],
+                    'proposal_decisions' => [],
+                    'decision_set' => ['decisions' => []],
+                ],
+                'export' => ['path' => $workspace . '/package'],
+                'validate-package' => ['status' => 'validated'],
+                'prepare' => ['descriptor' => 'tr-491f7178d619ae327139ae2e'],
+                default => ['state' => $step->verb],
+            };
+        });
+
+        do {
+            $finished = $coordinator->start();
+        } while ($finished->phase === GuidedRunState::RUNNING);
+
+        self::assertSame(GuidedRunState::COMPLETED, $finished->phase);
+        self::assertSame(2, $stageCalls, 'Guided stage must repeat while target state remains staging.');
+        self::assertSame(['50', '50'], $seenBatchSizes);
+    }
+
     public function testAFailedStepWithTargetEvidenceIsPersistedAndNeverBlindlyRetried(): void
     {
         $calls = 0;

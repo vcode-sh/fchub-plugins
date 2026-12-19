@@ -9,10 +9,11 @@ defined('ABSPATH') || exit;
 use CartShift\Storage\IdMapRepository;
 use CartShift\Storage\MigrationLogRepository;
 use CartShift\Support\Constants;
+use CartShift\Support\DatabaseTransaction;
 
 final class MigrationFinalizer
 {
-    private const int BATCH_SIZE = 100;
+    private const int BATCH_SIZE = 500;
 
     /**
      * Order payment statuses that count towards customer stats.
@@ -165,48 +166,55 @@ final class MigrationFinalizer
                 $currencyMap[$cid][$row->currency] = (int) $row->currency_total;
             }
 
-            foreach ($batch as $customerId) {
-                $row = $statsMap[$customerId] ?? null;
+            DatabaseTransaction::begin();
+            try {
+                foreach ($batch as $customerId) {
+                    $row = $statsMap[$customerId] ?? null;
 
-                $count = $row ? (int) $row->order_count : 0;
-                $ltv = $row ? (int) $row->ltv : 0;
-                $lastOrder = $row ? $row->last_order : null;
-                $firstOrder = $row ? $row->first_order : null;
-                $aov = $count > 0 ? (int) round($ltv / $count) : 0;
+                    $count = $row ? (int) $row->order_count : 0;
+                    $ltv = $row ? (int) $row->ltv : 0;
+                    $lastOrder = $row ? $row->last_order : null;
+                    $firstOrder = $row ? $row->first_order : null;
+                    $aov = $count > 0 ? (int) round($ltv / $count) : 0;
 
-                $purchaseValue = $currencyMap[$customerId] ?? [];
+                    $purchaseValue = $currencyMap[$customerId] ?? [];
 
-                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-                $wpdb->update(
-                    $customersTable,
-                    [
-                        'purchase_count'      => $count,
-                        'purchase_value'      => wp_json_encode($purchaseValue),
-                        'ltv'                 => $ltv,
-                        'aov'                 => $aov,
-                        'first_purchase_date' => $firstOrder,
-                        'last_purchase_date'  => $lastOrder,
-                    ],
-                    ['id' => $customerId],
-                    ['%d', '%s', '%d', '%d', '%s', '%s'],
-                    ['%d'],
-                );
+                    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                    $wpdb->update(
+                        $customersTable,
+                        [
+                            'purchase_count'      => $count,
+                            'purchase_value'      => wp_json_encode($purchaseValue),
+                            'ltv'                 => $ltv,
+                            'aov'                 => $aov,
+                            'first_purchase_date' => $firstOrder,
+                            'last_purchase_date'  => $lastOrder,
+                        ],
+                        ['id' => $customerId],
+                        ['%d', '%s', '%d', '%d', '%s', '%s'],
+                        ['%d'],
+                    );
 
-                // Lifetime value, average order value and purchase count drive
-                // the customer list, the segments and the reports. A row that
-                // silently kept its zeroes reads as a customer who has never
-                // bought anything, which is exactly the sort of wrong number
-                // nobody thinks to question.
-                if ($this->log->recordWriteFailure(
-                    $migrationId,
-                    Constants::ENTITY_CUSTOMER,
-                    $wcIdByFcId[$customerId] ?? 0,
-                    'the recalculated purchase stats',
-                )) {
-                    continue;
+                    // Lifetime value, average order value and purchase count drive
+                    // the customer list, the segments and the reports. A row that
+                    // silently kept its zeroes reads as a customer who has never
+                    // bought anything, which is exactly the sort of wrong number
+                    // nobody thinks to question.
+                    if ($this->log->recordWriteFailure(
+                        $migrationId,
+                        Constants::ENTITY_CUSTOMER,
+                        $wcIdByFcId[$customerId] ?? 0,
+                        'the recalculated purchase stats',
+                    )) {
+                        continue;
+                    }
+
+                    $updated++;
                 }
-
-                $updated++;
+                DatabaseTransaction::commit();
+            } catch (\Throwable $exception) {
+                DatabaseTransaction::rollback($exception);
+                throw $exception;
             }
         }
 
@@ -235,13 +243,22 @@ final class MigrationFinalizer
 
         global $wpdb;
 
-        // Clear any CartShift/FluentCart transients.
-        $wpdb->query(
+        // Clear any CartShift/FluentCart transients with escaped LIKE wildcards
+        // so underscores match literally rather than acting as single-char wildcards.
+        $escape = static fn (string $prefix): string => (
+            method_exists($wpdb, 'esc_like') ? $wpdb->esc_like($prefix) : addcslashes($prefix, '_%\\')
+        ) . '%';
+
+        $wpdb->query($wpdb->prepare(
             "DELETE FROM {$wpdb->options}
-             WHERE option_name LIKE '_transient_fct_%'
-                OR option_name LIKE '_transient_timeout_fct_%'
-                OR option_name LIKE '_transient_cartshift_%'
-                OR option_name LIKE '_transient_timeout_cartshift_%'",
-        );
+             WHERE option_name LIKE %s
+                OR option_name LIKE %s
+                OR option_name LIKE %s
+                OR option_name LIKE %s",
+            $escape('_transient_fct_'),
+            $escape('_transient_timeout_fct_'),
+            $escape('_transient_cartshift_'),
+            $escape('_transient_timeout_cartshift_'),
+        ));
     }
 }

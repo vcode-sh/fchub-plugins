@@ -196,7 +196,9 @@ final readonly class GuidedRunPlan
                     $verb,
                     ['role' => 'target'],
                     ['package', 'descriptor', 'confirm'],
-                    ['execution-context' => $this->executionContext],
+                    $verb === 'stage'
+                        ? ['execution-context' => $this->executionContext, 'batch-size' => '50']
+                        : ['execution-context' => $this->executionContext],
                 ),
                 ['stage', 'reconcile', 'promote'],
             ),

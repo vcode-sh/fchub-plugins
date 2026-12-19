@@ -479,6 +479,24 @@ final class MigrationFinalizerTest extends PluginTestCase
         );
     }
 
+    public function testClearCachesEscapesLikeWildcardsForTransientPrefixes(): void
+    {
+        $this->finalizer->clearCaches();
+
+        $deleteQueries = array_values(array_filter(
+            $GLOBALS['_cartshift_test_queries'] ?? [],
+            static fn (array $entry): bool => $entry[0] === 'query'
+                && str_contains((string) $entry[1], 'DELETE FROM wp_options'),
+        ));
+
+        $this->assertCount(1, $deleteQueries);
+        $sql = (string) $deleteQueries[0][1];
+        $this->assertStringContainsString('\\_transient\\_fct\\_%', $sql);
+        $this->assertStringContainsString('\\_transient\\_timeout\\_fct\\_%', $sql);
+        $this->assertStringContainsString('\\_transient\\_cartshift\\_%', $sql);
+        $this->assertStringContainsString('\\_transient\\_timeout\\_cartshift\\_%', $sql);
+    }
+
     // ──────────────────────────────────────────────
     // Helpers
     // ──────────────────────────────────────────────

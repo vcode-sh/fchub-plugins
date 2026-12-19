@@ -80,19 +80,33 @@ spl_autoload_register(function ($class) {
     }
 });
 
-add_action('plugins_loaded', function () {
+add_action('init', static function (): void {
     load_plugin_textdomain('cartshift', false, 'cartshift/languages');
 });
 
 // Server constants and environment variables still win. The guided route only
 // supplies validated defaults when neither was configured explicitly.
+// Gated to operational contexts so idle frontend visitor pages do no option
+// lookups or filesystem checks.
 add_action('plugins_loaded', static function (): void {
+    if (!\CartShift\Domain\Transfer\SameSite\GuidedSetupConfiguration::shouldBootForRequest()) {
+        return;
+    }
+
     try {
         (new \CartShift\Domain\Transfer\SameSite\GuidedSetupConfiguration())->boot();
     } catch (\Throwable) {
         // The guided screen reports an invalid setup without taking down WordPress.
     }
 }, 19);
+
+add_action('rest_api_init', static function (): void {
+    try {
+        (new \CartShift\Domain\Transfer\SameSite\GuidedSetupConfiguration())->boot();
+    } catch (\Throwable) {
+        // The guided screen reports an invalid setup without taking down WordPress.
+    }
+}, 1);
 
 /**
  * Activation: run versioned database migrations.

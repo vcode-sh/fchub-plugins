@@ -248,12 +248,42 @@ async function rollbackRun() {
   }
 }
 
-async function driveMigration() {
-  const maximumRequests = Math.max(1, Number(state.data?.plan?.length || 12) + 1);
-  for (let step = 0; step < maximumRequests; step += 1) {
-    state.run = await api('POST', 'migration/start');
-    if (state.run?.phase !== 'running') return;
+const MAX_DRIVE_REQUESTS = 10000;
+
+function progressSnapshot(run) {
+  if (!run || typeof run !== 'object' || run.phase !== 'running') {
+    return { completedSteps: -1, stagedRecords: -1, isStaging: false };
   }
+
+  return {
+    completedSteps: Number(run.completed_steps ?? 0),
+    stagedRecords: Number(run.staged_records ?? 0),
+    isStaging: run.last_step === 'Stage target records',
+  };
+}
+
+async function driveMigration() {
+  let previous = progressSnapshot(currentRun.value);
+
+  for (let request = 0; request < MAX_DRIVE_REQUESTS; request += 1) {
+    const nextRun = await api('POST', 'migration/start');
+    state.run = nextRun;
+
+    if (nextRun?.phase !== 'running') {
+      return;
+    }
+
+    const current = progressSnapshot(nextRun);
+    const advancedStep = current.completedSteps > previous.completedSteps;
+    const advancedStaging = current.isStaging && current.stagedRecords > previous.stagedRecords;
+
+    if (!advancedStep && !advancedStaging) {
+      throw new Error('The migration did not reach a saved pause.');
+    }
+
+    previous = current;
+  }
+
   throw new Error('The migration did not reach a saved pause.');
 }
 

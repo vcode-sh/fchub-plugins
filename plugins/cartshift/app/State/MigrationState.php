@@ -161,6 +161,10 @@ final class MigrationState
      */
     public function isCancelled(): bool
     {
+        if (function_exists('wp_cache_delete')) {
+            wp_cache_delete(self::OPTION_KEY, 'options');
+        }
+
         $state = $this->readFresh();
 
         return $state !== null && $state['status'] === 'cancelled';
@@ -299,6 +303,48 @@ final class MigrationState
         }
 
         $state['current_offset'] = ($state['current_offset'] ?? 0) + $amount;
+        $this->persist($state);
+    }
+
+    /**
+     * Atomically persist entity progress, offset increment, and optional cursor in a single write.
+     */
+    public function commitBatchProgress(
+        string $entity,
+        int $processed,
+        int $total,
+        int $skipped,
+        int $errors,
+        int $offsetIncrement,
+        bool $updateCursor = false,
+        string|int|null $cursor = null,
+    ): void {
+        if ($this->isCancelled()) {
+            return;
+        }
+
+        $state = $this->getCurrent();
+        if (!$state || ($state['status'] ?? null) !== 'running') {
+            return;
+        }
+
+        $state['entities'][$entity] = [
+            'status'    => 'running',
+            'total'     => $total,
+            'processed' => $processed,
+            'skipped'   => $skipped,
+            'errors'    => $errors,
+        ];
+        $state['current_offset'] = ($state['current_offset'] ?? 0) + $offsetIncrement;
+
+        if ($updateCursor) {
+            if (!is_array($state['cursors'] ?? null)) {
+                $state['cursors'] = [];
+            }
+
+            $state['cursors'][$entity] = $cursor;
+        }
+
         $this->persist($state);
     }
 

@@ -105,14 +105,26 @@ final class LoadedTargetTransferPipeline
         if (!hash_equals($prepared->targetState->decisionHash, $decisions->fingerprint())) {
             throw new \RuntimeException('prepared_transfer_decision_changed');
         }
-        $records = iterator_to_array($reader->records(), false);
-        $plan = TransferPlan::build($prepared, $records, $decisions);
         $baseline = (new PreparedTargetBaselineRepository($private))->get($descriptor);
         if (!hash_equals($prepared->targetState->targetHash, $baseline->fingerprint())) {
             throw new \RuntimeException('prepared_transfer_target_baseline_changed');
         }
 
-        [$coordinator, $stageContext] = $this->components($private, $prepared, $manifest->sourceRuntimeFingerprint, $records, $decisions, $baseline);
+        $needsRecords = in_array($command, ['stage', 'reconcile', 'prepare-subscription-cutover', 'activate-catalogue'], true);
+        $needsPlan = in_array($command, ['stage', 'reconcile', 'activate-catalogue'], true);
+        $needsRecordHandlers = in_array($command, ['stage', 'reconcile'], true);
+        $records = $needsRecords ? iterator_to_array($reader->records(), false) : [];
+        $plan = $needsPlan ? TransferPlan::build($prepared, $records, $decisions) : null;
+
+        [$coordinator, $stageContext] = $this->components(
+            $private,
+            $prepared,
+            $manifest->sourceRuntimeFingerprint,
+            $records,
+            $decisions,
+            $baseline,
+            $needsRecordHandlers,
+        );
         // WP-CLI starts a fresh process for each lifecycle command. The lease
         // therefore belongs to the explicitly configured operator, not a PID
         // that is guaranteed to disappear before reconcile or promote.
@@ -184,43 +196,49 @@ final class LoadedTargetTransferPipeline
         array $records,
         \CartShift\Domain\Transfer\Decision\TransferDecisionSet $decisions,
         PreparedTargetBaseline $baseline,
+        bool $buildRecordHandlers = true,
     ): array {
-        $maps = new IdMapRepository($prepared->sourceKey);
-        $plans = LoadedTargetRecordPlanFactory::create($decisions, $maps, $prepared->packagePath, $records, $prepared->createdAtUtc);
-        $productGateway = new LoadedFluentCartProductGateway();
-        $productReconciler = new ProductReconciler($productGateway, $maps);
-        $customerGateway = new LoadedFluentCartCustomerGateway();
-        $customerReconciler = new CustomerReconciler();
-        $orderGateway = new LoadedFluentCartOrderGateway();
-        $orderReconciler = new OrderReconciler($orderGateway, $maps);
-        $subscriptionGateway = new LoadedFluentCartSubscriptionGateway();
-        $subscriptionReconciler = new SubscriptionReconciler($subscriptionGateway, $maps);
-        $claims = new TargetClaimRepository();
-        $uploads = wp_get_upload_dir();
-        $uploadRoot = is_string($uploads['basedir'] ?? null) ? (string) $uploads['basedir'] : '';
-        if ($uploadRoot === '' || !is_dir($uploadRoot) || !is_writable($uploadRoot)) {
-            throw new \RuntimeException('target_upload_directory_unavailable');
-        }
         $filesystemSaga = new FilesystemSagaRepository($private);
-        $productWriter = new FluentCartProductWriter(
-            $productGateway,
-            $maps,
-            $productReconciler,
-            new WordPressMediaStager($uploadRoot),
-            new FluentCartDownloadStager($uploadRoot . '/fluent-cart', 'local'),
-        );
-        $writers = [
-            'product' => new ProductEnvelopeWriter($plans, $productWriter),
-            'customer' => new CustomerEnvelopeWriter($plans, new CustomerWriter($customerGateway, $maps, $customerReconciler)),
-            'order' => new OrderEnvelopeWriter($plans, new FluentCartOrderWriter($orderGateway, $maps, $orderReconciler, $claims)),
-            'subscription' => new SubscriptionEnvelopeWriter($plans, new FluentCartSubscriptionWriter($subscriptionGateway, $maps, $claims, $subscriptionReconciler)),
-        ];
-        $reconcilers = [
-            'product' => new ProductEnvelopeReconciler($plans, $productReconciler),
-            'customer' => new CustomerEnvelopeReconciler($plans, $customerGateway, $maps, $customerReconciler),
-            'order' => new OrderEnvelopeReconciler($plans, $orderReconciler),
-            'subscription' => new SubscriptionEnvelopeReconciler($plans, $subscriptionReconciler),
-        ];
+        $writers = [];
+        $reconcilers = [];
+
+        if ($buildRecordHandlers) {
+            $maps = new IdMapRepository($prepared->sourceKey);
+            $plans = LoadedTargetRecordPlanFactory::create($decisions, $maps, $prepared->packagePath, $records, $prepared->createdAtUtc);
+            $productGateway = new LoadedFluentCartProductGateway();
+            $productReconciler = new ProductReconciler($productGateway, $maps);
+            $customerGateway = new LoadedFluentCartCustomerGateway();
+            $customerReconciler = new CustomerReconciler();
+            $orderGateway = new LoadedFluentCartOrderGateway();
+            $orderReconciler = new OrderReconciler($orderGateway, $maps);
+            $subscriptionGateway = new LoadedFluentCartSubscriptionGateway();
+            $subscriptionReconciler = new SubscriptionReconciler($subscriptionGateway, $maps);
+            $claims = new TargetClaimRepository();
+            $uploads = wp_get_upload_dir();
+            $uploadRoot = is_string($uploads['basedir'] ?? null) ? (string) $uploads['basedir'] : '';
+            if ($uploadRoot === '' || !is_dir($uploadRoot) || !is_writable($uploadRoot)) {
+                throw new \RuntimeException('target_upload_directory_unavailable');
+            }
+            $productWriter = new FluentCartProductWriter(
+                $productGateway,
+                $maps,
+                $productReconciler,
+                new WordPressMediaStager($uploadRoot),
+                new FluentCartDownloadStager($uploadRoot . '/fluent-cart', 'local'),
+            );
+            $writers = [
+                'product' => new ProductEnvelopeWriter($plans, $productWriter),
+                'customer' => new CustomerEnvelopeWriter($plans, new CustomerWriter($customerGateway, $maps, $customerReconciler)),
+                'order' => new OrderEnvelopeWriter($plans, new FluentCartOrderWriter($orderGateway, $maps, $orderReconciler, $claims)),
+                'subscription' => new SubscriptionEnvelopeWriter($plans, new FluentCartSubscriptionWriter($subscriptionGateway, $maps, $claims, $subscriptionReconciler)),
+            ];
+            $reconcilers = [
+                'product' => new ProductEnvelopeReconciler($plans, $productReconciler),
+                'customer' => new CustomerEnvelopeReconciler($plans, $customerGateway, $maps, $customerReconciler),
+                'order' => new OrderEnvelopeReconciler($plans, $orderReconciler),
+                'subscription' => new SubscriptionEnvelopeReconciler($plans, $subscriptionReconciler),
+            ];
+        }
         $targetState = new LoadedTargetStateInspector(
             $prepared->targetState->packageHash,
             $prepared->targetState->decisionHash,

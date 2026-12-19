@@ -377,6 +377,18 @@ final class FirstBatchWpdb extends \wpdb
     #[\Override]
     public function query(string $query): int|false
     {
+        if (str_contains($query, 'DELETE FROM') && str_contains($query, 'fct_coupons')) {
+            if (preg_match('/id IN \(([^)]+)\)/', $query, $match) === 1) {
+                foreach (explode(',', $match[1]) as $rawId) {
+                    $fcId = (int) trim($rawId);
+                    if ($fcId > 0) {
+                        $this->deletedCoupons[] = $fcId;
+                        unset($this->coupons[$fcId]);
+                    }
+                }
+            }
+        }
+
         if (str_contains($query, 'DELETE FROM') && str_contains($query, 'id_map')) {
             $migrationId = self::firstMatch("/migration_id = '([^']*)'/", $query);
 

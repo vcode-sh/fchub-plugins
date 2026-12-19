@@ -176,7 +176,11 @@ final class MappingController
 
         $productMatcher = new ProductMatcher();
         $variantMatcher = $this->variantMatcher();
-        $repo           = $this->repo();
+        $decisionsByWcId = [];
+
+        foreach ($this->repo()->all() as $savedDecision) {
+            $decisionsByWcId[$savedDecision->wcId()] = $savedDecision;
+        }
 
         $rows = [];
 
@@ -225,7 +229,7 @@ final class MappingController
                     && !($this->downloadsByFcProduct[$entry['id']] ?? false);
             }
 
-            $existing = $repo->get($woo['id']);
+            $existing = $decisionsByWcId[$woo['id']] ?? null;
 
             $rows[] = [
                 'wc_id'       => $woo['id'],
@@ -1131,13 +1135,21 @@ final class MappingController
             function_exists('get_woocommerce_currency') ? (string) get_woocommerce_currency() : '',
         );
 
+        $intIds = array_values(array_filter(array_map('intval', $ids ?: []), static fn (int $id): bool => $id > 0));
+        $orderCounts = $this->orderCountsForProducts($intIds);
+
         $rows = [];
 
-        foreach ($ids as $id) {
-            $product = function_exists('wc_get_product') ? wc_get_product((int) $id) : null;
+        foreach ($intIds as $id) {
+            $product = function_exists('wc_get_product') ? wc_get_product($id) : null;
 
             if ($product instanceof \WC_Product) {
-                $rows[] = $this->describeWooProduct($product, $mapper);
+                $rows[] = $this->describeWooProduct(
+                    $product,
+                    $mapper,
+                    withOrderCount: false,
+                    preloadedOrderCount: $orderCounts[$id] ?? 0,
+                );
             }
         }
 
@@ -1163,6 +1175,7 @@ final class MappingController
         \WC_Product $product,
         VariationMapper $mapper,
         bool $withOrderCount = true,
+        ?int $preloadedOrderCount = null,
     ): array {
         $variations = [];
 
@@ -1198,7 +1211,7 @@ final class MappingController
             'id'           => (int) $product->get_id(),
             'name'         => (string) $product->get_name(),
             'type'         => (string) $product->get_type(),
-            'order_count'  => $withOrderCount ? $this->orderCount((int) $product->get_id()) : 0,
+            'order_count'  => $preloadedOrderCount ?? ($withOrderCount ? $this->orderCount((int) $product->get_id()) : 0),
             // Parent files first, then the variations', because a variable
             // product carries its downloads on the variations rather than
             // on the parent — the same split ProductMigrator has
@@ -1305,20 +1318,54 @@ final class MappingController
     /**
      * How many WooCommerce order line items reference this product.
      *
-     * This is what tells the owner which twelve rows out of three hundred
-     * actually matter. Without it every row looks equally important.
+     * Uses a string placeholder because `meta_value` is LONGTEXT; passing `%d`
+     * forces MySQL into an implicit cast across every row and bypasses indexes.
      */
     private function orderCount(int $productId): int
     {
+        return $this->orderCountsForProducts([$productId])[$productId] ?? 0;
+    }
+
+    /**
+     * Batch-count distinct orders referencing each product ID using string
+     * placeholders so MySQL compares LONGTEXT `meta_value` without implicit casts.
+     *
+     * @param list<int> $productIds
+     * @return array<int, int>
+     */
+    private function orderCountsForProducts(array $productIds): array
+    {
         global $wpdb;
 
-        return (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(DISTINCT oi.order_id)
-             FROM {$wpdb->prefix}woocommerce_order_itemmeta oim
-             INNER JOIN {$wpdb->prefix}woocommerce_order_items oi ON oi.order_item_id = oim.order_item_id
-             WHERE oim.meta_key = '_product_id' AND oim.meta_value = %d",
-            $productId,
-        ));
+        $uniqueIds = array_values(array_unique(array_filter($productIds, static fn (int $id): bool => $id > 0)));
+        if ($uniqueIds === []) {
+            return [];
+        }
+
+        $counts = [];
+
+        foreach (array_chunk($uniqueIds, 500) as $chunk) {
+            $stringIds = array_map(static fn (int $id): string => (string) $id, $chunk);
+            $placeholders = implode(', ', array_fill(0, count($stringIds), '%s'));
+
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT oim.meta_value AS product_id, COUNT(DISTINCT oi.order_id) AS order_count
+                 FROM {$wpdb->prefix}woocommerce_order_itemmeta oim
+                 INNER JOIN {$wpdb->prefix}woocommerce_order_items oi ON oi.order_item_id = oim.order_item_id
+                 WHERE oim.meta_key = '_product_id' AND oim.meta_value IN ({$placeholders})
+                 GROUP BY oim.meta_value",
+                ...$stringIds,
+            ));
+
+            foreach ($rows ?: [] as $row) {
+                $pid = (int) ($row->product_id ?? 0);
+                if ($pid > 0) {
+                    $counts[$pid] = (int) ($row->order_count ?? 0);
+                }
+            }
+        }
+
+        return $counts;
     }
 
     /**
@@ -1364,11 +1411,17 @@ final class MappingController
 
         $this->downloadsByFcProduct = self::fcProductsWithDownloads();
 
+        $fcPostIds = array_values(array_map(
+            static fn (object $product): int => (int) $product->ID,
+            $products ?: [],
+        ));
+        $variantsByPost = $this->fcVariantsByPosts($fcPostIds);
+
         $out = [];
 
         foreach ($products ?: [] as $product) {
             $fcPostId = (int) $product->ID;
-            $variants = $this->fcVariants($fcPostId);
+            $variants = $variantsByPost[$fcPostId] ?? [];
 
             // Cached for cachedFcVariants(), so rows() resolving variants for
             // whichever candidate the matcher picked does not re-query a
@@ -1484,50 +1537,71 @@ final class MappingController
      */
     private function fcVariants(int $fcPostId): array
     {
+        return $this->fcVariantsByPosts([$fcPostId])[$fcPostId] ?? [];
+    }
+
+    /**
+     * Batch-load FluentCart variants for a list of product post IDs in chunks,
+     * preserving FluentCart's `serial_index ASC, id ASC` display ordering.
+     *
+     * @param list<int> $fcPostIds
+     * @return array<int, list<array{id: int, sku: string, name: string, price: float, payment_type: string, repeat_interval: string, trial_days: int, times: int}>>
+     */
+    private function fcVariantsByPosts(array $fcPostIds): array
+    {
         global $wpdb;
 
-        $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT id, variation_title, item_price, sku, payment_type, other_info
-             FROM {$wpdb->prefix}fct_product_variations
-             WHERE post_id = %d
-             ORDER BY serial_index ASC, id ASC",
-            $fcPostId,
-        ));
-
-        $out = [];
-
-        foreach ($rows ?: [] as $row) {
-            // FluentCart keeps a variation's recurring configuration in
-            // `other_info` — verified against ProductRequest.php:279, which
-            // requires `other_info.repeat_interval` whenever
-            // `other_info.payment_type` is `subscription`, and
-            // ProductVariationRequest.php:64, which lists the whole
-            // subscription field set. Nullable in the schema, so absent means
-            // one-time rather than broken.
-            $otherInfo = json_decode((string) ($row->other_info ?? ''), true);
-            $otherInfo = is_array($otherInfo) ? $otherInfo : [];
-
-            $out[] = [
-                'id'    => (int) $row->id,
-                'sku'   => (string) ($row->sku ?? ''),
-                'name'  => (string) ($row->variation_title ?? ''),
-                // FluentCart stores money as amount x 100 for every currency —
-                // verified against fluent-cart/app/Helpers/Helper.php::toCent()
-                // / toDecimalWithoutComma(), the same unconditional x100/÷100
-                // pair CartShift's own MoneyHelper docblock documents. No
-                // reverse helper exists on MoneyHelper yet (nothing previously
-                // read an FC price back out), so this divides inline rather
-                // than inventing a currency-conditional rule that would
-                // disagree with both.
-                'price' => (float) (((int) ($row->item_price ?? 0)) / 100),
-                'payment_type'    => (string) ($row->payment_type ?? ''),
-                'repeat_interval' => (string) ($otherInfo['repeat_interval'] ?? ''),
-                'trial_days'      => (int) ($otherInfo['trial_days'] ?? 0),
-                'times'           => (int) ($otherInfo['times'] ?? 0),
-            ];
+        $uniqueIds = array_values(array_unique(array_filter($fcPostIds, static fn (int $id): bool => $id > 0)));
+        if ($uniqueIds === []) {
+            return [];
         }
 
-        return $out;
+        $grouped = [];
+
+        foreach (array_chunk($uniqueIds, 500) as $chunk) {
+            $placeholders = implode(', ', array_fill(0, count($chunk), '%d'));
+
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT id, post_id, variation_title, item_price, sku, payment_type, other_info
+                 FROM {$wpdb->prefix}fct_product_variations
+                 WHERE post_id IN ({$placeholders})
+                 ORDER BY serial_index ASC, id ASC",
+                ...$chunk,
+            ));
+
+            foreach ($rows ?: [] as $row) {
+                $postId = isset($row->post_id)
+                    ? (int) $row->post_id
+                    : (count($chunk) === 1 ? $chunk[0] : 0);
+
+                if ($postId <= 0) {
+                    continue;
+                }
+
+                // FluentCart keeps a variation's recurring configuration in
+                // `other_info` — verified against ProductRequest.php:279, which
+                // requires `other_info.repeat_interval` whenever
+                // `other_info.payment_type` is `subscription`, and
+                // ProductVariationRequest.php:64, which lists the whole
+                // subscription field set. Nullable in the schema, so absent means
+                // one-time rather than broken.
+                $otherInfo = json_decode((string) ($row->other_info ?? ''), true);
+                $otherInfo = is_array($otherInfo) ? $otherInfo : [];
+
+                $grouped[$postId][] = [
+                    'id'              => (int) $row->id,
+                    'sku'             => (string) ($row->sku ?? ''),
+                    'name'            => (string) ($row->variation_title ?? ''),
+                    'price'           => (float) (((int) ($row->item_price ?? 0)) / 100),
+                    'payment_type'    => (string) ($row->payment_type ?? ''),
+                    'repeat_interval' => (string) ($otherInfo['repeat_interval'] ?? ''),
+                    'trial_days'      => (int) ($otherInfo['trial_days'] ?? 0),
+                    'times'           => (int) ($otherInfo['times'] ?? 0),
+                ];
+            }
+        }
+
+        return $grouped;
     }
 
     /**
@@ -1562,13 +1636,20 @@ final class MappingController
             ...[Constants::FC_ADVANCED_VARIATIONS, ...$searchValues, $perPage, ($page - 1) * $perPage],
         ));
 
+        $fcPostIds = array_values(array_map(
+            static fn (object $product): int => (int) $product->ID,
+            $products ?: [],
+        ));
+        $variantsByPost = $this->fcVariantsByPosts($fcPostIds);
+
         $out = [];
 
         foreach ($products ?: [] as $product) {
-            $variants = $this->fcVariants((int) $product->ID);
+            $fcPostId = (int) $product->ID;
+            $variants = $variantsByPost[$fcPostId] ?? [];
 
             $out[] = [
-                'id'              => (int) $product->ID,
+                'id'              => $fcPostId,
                 'name'            => (string) $product->post_title,
                 'sku'             => (string) ($variants[0]['sku'] ?? ''),
                 'variation_count' => count($variants),

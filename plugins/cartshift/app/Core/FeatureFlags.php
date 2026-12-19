@@ -42,10 +42,14 @@ final class FeatureFlags
 
     public static function fromWordPress(): self
     {
-        $stored = get_option('cartshift_feature_flags', []);
+        $stored = [];
 
-        if (! is_array($stored)) {
-            $stored = [];
+        if (! self::isFrontendRequest() || self::hasAutoloadedOption('cartshift_feature_flags')) {
+            $stored = get_option('cartshift_feature_flags', []);
+
+            if (! is_array($stored)) {
+                $stored = [];
+            }
         }
 
         /** @var array<string, bool> $filtered */
@@ -63,9 +67,50 @@ final class FeatureFlags
         return new self($normalised);
     }
 
+    /**
+     * Detect public frontend requests so an absent non-autoloaded option never
+     * incurs an uncached wp_options query on visitor pageviews.
+     */
+    private static function isFrontendRequest(): bool
+    {
+        if (! function_exists('is_admin') || is_admin()) {
+            return false;
+        }
+
+        if ((defined('WP_CLI') && WP_CLI) || (defined('REST_REQUEST') && REST_REQUEST)) {
+            return false;
+        }
+
+        if (function_exists('wp_doing_cron') && wp_doing_cron()) {
+            return false;
+        }
+
+        if (function_exists('wp_doing_ajax') && wp_doing_ajax()) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static function hasAutoloadedOption(string $option): bool
+    {
+        if (! function_exists('wp_load_alloptions')) {
+            return false;
+        }
+
+        $allOptions = wp_load_alloptions();
+
+        return is_array($allOptions) && array_key_exists($option, $allOptions);
+    }
+
+    public static function isAlwaysEnabled(string $flag): bool
+    {
+        return in_array($flag, self::FREE_FEATURES, true);
+    }
+
     public function isEnabled(string $flag): bool
     {
-        if (in_array($flag, self::FREE_FEATURES, true)) {
+        if (self::isAlwaysEnabled($flag)) {
             return true;
         }
 

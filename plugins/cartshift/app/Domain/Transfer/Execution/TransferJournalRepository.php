@@ -140,23 +140,80 @@ final readonly class TransferJournalRepository implements TransferJournal
 
     public function successfulReceipt(string $runId, RecordEnvelope $record, int $generation): ?TransferReceipt
     {
-        $rows = $this->db()->get_results($this->db()->prepare(
-            "SELECT payload, payload_hash FROM {$this->outboxTable()}
-             WHERE run_id = %s AND record_kind = %s AND source_identity = %s AND generation = %d
-             ORDER BY id ASC LIMIT 2",
+        $receipt = $this->findReceipt(
             $runId,
             $record->identity->entityType,
             $record->identity->canonical(),
             $generation,
-        ));
-        if (trim((string) ($this->db()->last_error ?? '')) !== '') throw new \RuntimeException('transfer_outbox_read_failed');
-        if (!is_array($rows) || $rows === []) return null;
-        if (count($rows) !== 1) throw new \RuntimeException('transfer_outbox_duplicate');
-        $receipt = $this->hydrateReceipt($rows[0]);
+        );
+        if ($receipt === null) {
+            return null;
+        }
         if (!hash_equals($record->privateContentDigest, $receipt->sourceFingerprint)) {
             throw new \RuntimeException('receipt_source_fingerprint_changed');
         }
         return $receipt;
+    }
+
+    public function findReceipt(string $runId, string $recordKind, string $sourceIdentity, ?int $generation = null): ?TransferReceipt
+    {
+        if ($generation !== null) {
+            $sql = $this->db()->prepare(
+                "SELECT payload, payload_hash FROM {$this->outboxTable()}
+                 WHERE run_id = %s AND record_kind = %s AND source_identity = %s AND generation = %d
+                 ORDER BY id ASC LIMIT 2",
+                $runId,
+                $recordKind,
+                $sourceIdentity,
+                $generation,
+            );
+        } else {
+            $sql = $this->db()->prepare(
+                "SELECT payload, payload_hash FROM {$this->outboxTable()}
+                 WHERE run_id = %s AND record_kind = %s AND source_identity = %s
+                 ORDER BY id ASC LIMIT 2",
+                $runId,
+                $recordKind,
+                $sourceIdentity,
+            );
+        }
+        $rows = $this->db()->get_results($sql);
+        if (trim((string) ($this->db()->last_error ?? '')) !== '') throw new \RuntimeException('transfer_outbox_read_failed');
+        if (!is_array($rows) || $rows === []) return null;
+        if (count($rows) !== 1) throw new \RuntimeException('transfer_outbox_duplicate');
+        return $this->hydrateReceipt($rows[0]);
+    }
+
+    public function stagedRecordKeys(string $runId, int $generation): array
+    {
+        $rows = $this->db()->get_results($this->db()->prepare(
+            "SELECT record_kind, source_identity FROM {$this->outboxTable()}
+             WHERE run_id = %s AND generation = %d AND record_kind <> 'catalogue_status'",
+            $runId,
+            $generation,
+        ));
+        if (trim((string) ($this->db()->last_error ?? '')) !== '') throw new \RuntimeException('transfer_outbox_read_failed');
+        $keys = [];
+        foreach (is_array($rows) ? $rows : [] as $row) {
+            $kind = (string) ($row->record_kind ?? '');
+            $identity = (string) ($row->source_identity ?? '');
+            if ($kind !== '' && $identity !== '') {
+                $keys[$kind . '|' . $identity] = true;
+            }
+        }
+        return $keys;
+    }
+
+    public function countStagedRecords(string $runId, int $generation): int
+    {
+        $count = $this->db()->get_var($this->db()->prepare(
+            "SELECT COUNT(*) FROM {$this->outboxTable()}
+             WHERE run_id = %s AND generation = %d AND record_kind <> 'catalogue_status'",
+            $runId,
+            $generation,
+        ));
+        if (trim((string) ($this->db()->last_error ?? '')) !== '') throw new \RuntimeException('transfer_outbox_read_failed');
+        return (int) $count;
     }
 
     public function commitReceipt(TransferReceipt $receipt): void

@@ -59,6 +59,11 @@ final class IdMapRepository implements CheckedMappingStore
         $this->sourceKey = $sourceKey;
     }
 
+    public function sourceKey(): string
+    {
+        return $this->sourceKey;
+    }
+
     /**
      * Put this repository into, or out of, dry-run mode.
      *
@@ -150,7 +155,17 @@ final class IdMapRepository implements CheckedMappingStore
         // isset() is false for a memoised miss, so a verified write replaces it
         // while an earlier hit keeps legacy "first match wins" semantics.
         if (!isset($this->memo[$entityType][$wcId])) {
+            $hadPreviousKey = array_key_exists($wcId, $this->memo[$entityType] ?? []);
+            $previousValue = $hadPreviousKey ? $this->memo[$entityType][$wcId] : null;
             $this->memo[$entityType][$wcId] = $fcId;
+
+            DatabaseTransaction::afterRollback(function () use ($entityType, $wcId, $hadPreviousKey, $previousValue): void {
+                if ($hadPreviousKey) {
+                    $this->memo[$entityType][$wcId] = $previousValue;
+                } else {
+                    unset($this->memo[$entityType][$wcId]);
+                }
+            });
         }
     }
 

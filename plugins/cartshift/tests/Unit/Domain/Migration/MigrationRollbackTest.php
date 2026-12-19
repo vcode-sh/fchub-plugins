@@ -95,14 +95,9 @@ final class MigrationRollbackTest extends PluginTestCase
         $this->assertArrayHasKey(Constants::ENTITY_GUEST_CUSTOMER, $stats);
         $this->assertSame(1, $stats[Constants::ENTITY_GUEST_CUSTOMER]);
 
-        // Verify a delete query was issued for the customers table.
-        $queries = $GLOBALS['_cartshift_test_queries'] ?? [];
-        $deleteQueries = array_filter($queries, fn (array $q) => $q[0] === 'delete');
-        $this->assertNotEmpty($deleteQueries);
-
-        $lastDelete = end($deleteQueries);
-        $this->assertStringContainsString('fct_customers', $lastDelete[1]);
-        $this->assertSame(['id' => 501], $lastDelete[2]);
+        // Verify a chunked DELETE query was issued for the customers table.
+        $sql = $this->findDeleteFor('fct_customers');
+        $this->assertStringContainsString('id IN (501)', $sql);
     }
 
     /**
@@ -297,7 +292,7 @@ final class MigrationRollbackTest extends PluginTestCase
                 $childIndex = $i;
             }
 
-            if ($parentIndex === null && $entry[0] === 'delete' && str_contains($entry[1], 'fct_orders')) {
+            if ($parentIndex === null && $entry[0] === 'query' && str_contains($entry[1], 'DELETE FROM') && str_contains($entry[1], 'fct_orders')) {
                 $parentIndex = $i;
             }
         }
@@ -393,7 +388,7 @@ final class MigrationRollbackTest extends PluginTestCase
                 $lookupIndex = $i;
             }
 
-            if ($deleteIndex === null && $entry[0] === 'delete' && str_contains($entry[1], 'fct_product_variations')) {
+            if ($deleteIndex === null && $entry[0] === 'query' && str_contains($entry[1], 'DELETE FROM') && str_contains($entry[1], 'fct_product_variations')) {
                 $deleteIndex = $i;
             }
         }
@@ -401,6 +396,60 @@ final class MigrationRollbackTest extends PluginTestCase
         $this->assertNotNull($lookupIndex, 'Expected a parent-product lookup against fct_product_variations.');
         $this->assertNotNull($deleteIndex, 'Expected the variation rows to be deleted.');
         $this->assertLessThan($deleteIndex, $lookupIndex);
+    }
+
+    public function testRollbackDeletesBrandsViaProductBrandsTaxonomy(): void
+    {
+        $this->mapOnly(Constants::ENTITY_BRAND, [601, 602]);
+
+        $stats = $this->rollback->rollback('test-rollback-brands');
+
+        $this->assertSame(2, $stats[Constants::ENTITY_BRAND] ?? 0);
+        $this->assertSame(
+            [
+                [601, 'product-brands'],
+                [602, 'product-brands'],
+            ],
+            $GLOBALS['_cartshift_test_deleted_terms'] ?? [],
+        );
+    }
+
+    public function testRollbackDeletesAttributeGroupsAndTermsFromFluentCartTables(): void
+    {
+        $GLOBALS['_cartshift_test_get_results_callback'] = static function (string $query): array {
+            if (str_contains($query, "entity_type = '" . Constants::ENTITY_ATTRIBUTE_GROUP . "'")) {
+                return [(object) ['wc_id' => 'pa_color', 'fc_id' => 701]];
+            }
+            if (str_contains($query, "entity_type = '" . Constants::ENTITY_ATTRIBUTE_TERM . "'")) {
+                return [(object) ['wc_id' => '11', 'fc_id' => 801], (object) ['wc_id' => '12', 'fc_id' => 802]];
+            }
+            return [];
+        };
+
+        $stats = $this->rollback->rollback('test-rollback-attributes');
+
+        $this->assertSame(1, $stats[Constants::ENTITY_ATTRIBUTE_GROUP] ?? 0);
+        $this->assertSame(2, $stats[Constants::ENTITY_ATTRIBUTE_TERM] ?? 0);
+        $this->assertStringContainsString('id IN (701)', $this->findDeleteFor('fct_atts_groups'));
+        $this->assertStringContainsString('id IN (801,802)', $this->findDeleteFor('fct_atts_terms'));
+    }
+
+    public function testRollbackChunksDirectTableDeletesIntoBatchesOfFiveHundred(): void
+    {
+        $this->mapOnly(Constants::ENTITY_ORDER, range(1, 600));
+
+        $stats = $this->rollback->rollback('test-rollback-chunked-orders');
+
+        $this->assertSame(600, $stats[Constants::ENTITY_ORDER] ?? 0);
+
+        $orderDeletes = array_values(array_filter(
+            $GLOBALS['_cartshift_test_queries'] ?? [],
+            static fn (array $q): bool => $q[0] === 'query'
+                && str_contains($q[1], 'DELETE FROM')
+                && str_contains($q[1], 'fct_orders'),
+        ));
+
+        $this->assertCount(2, $orderDeletes, '600 orders must be deleted in 2 chunks of 500 + 100, not 600 single-row deletes.');
     }
 
     // ──────────────────────────────────────────────

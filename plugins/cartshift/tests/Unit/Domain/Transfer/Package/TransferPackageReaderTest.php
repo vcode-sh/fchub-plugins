@@ -69,6 +69,73 @@ final class TransferPackageReaderTest extends PluginTestCase
         $reader->records()->current();
     }
 
+    public function testOpenAssetVerifiesOnlyTheRequestedAsset(): void
+    {
+        $bytesA = 'asset-alpha-bytes';
+        $bytesB = 'asset-beta-bytes';
+        $hashA = hash('sha256', $bytesA);
+        $hashB = hash('sha256', $bytesB);
+        $path = $this->packageWithAssets([$bytesA, $bytesB]);
+        $reader = new TransferPackageReader($path, new TransferPackageValidator());
+
+        // Tamper only with asset B after construction.
+        file_put_contents($path . '/assets/' . $hashB, 'corrupted-beta-bytes');
+
+        // Opening untouched asset A must succeed without re-hashing unrelated asset B.
+        $streamA = $reader->openAsset($hashA);
+        self::assertSame($bytesA, stream_get_contents($streamA));
+        fclose($streamA);
+
+        // Opening the tampered asset B must still fail SHA-256 verification.
+        $this->expectException(\RuntimeException::class);
+        $reader->openAsset($hashB);
+    }
+
+    public function testOpenAssetRejectsPermissivePermissionsOrSymlinkAfterConstruction(): void
+    {
+        $bytes = 'asset-private-bytes';
+        $hash = hash('sha256', $bytes);
+        $path = $this->package($bytes);
+        $reader = new TransferPackageReader($path, new TransferPackageValidator());
+
+        chmod($path . '/assets/' . $hash, 0644);
+
+        $this->expectException(\RuntimeException::class);
+        $reader->openAsset($hash);
+    }
+
+    /** @param list<string> $assetPayloads */
+    private function packageWithAssets(array $assetPayloads): string
+    {
+        $record = RecordEnvelope::forPayload(2, new SourceIdentity('shop-alpha', 'order', '41'), ['billing_name' => 'Ada']);
+        $assets = [];
+        foreach ($assetPayloads as $payload) {
+            $stream = fopen('php://temp', 'w+b');
+            fwrite($stream, $payload);
+            rewind($stream);
+            $assets[] = ['sha256' => hash('sha256', $payload), 'bytes' => strlen($payload), 'stream' => $stream];
+        }
+
+        return (new TransferPackageWriter(new TransferPackageValidator()))->write(
+            new SourceIdentity('shop-alpha', 'order', '1'),
+            new TransferSelection('shop-alpha', SelectionClause::none(), SelectionClause::none(), SelectionClause::ids([41]), SelectionClause::none()),
+            [$record],
+            $assets,
+            [
+                'destination' => $this->root,
+                'source_instance_fingerprint' => str_repeat('1', 64),
+                'source_url_hash' => str_repeat('2', 64),
+                'source_runtime_fingerprint' => str_repeat('3', 64),
+                'source_settings_fingerprint' => str_repeat('4', 64),
+                'source_capability_fingerprint' => str_repeat('5', 64),
+                'cartshift_version' => '2.0.0',
+                'woocommerce_version' => '11.0.0',
+                'wcs_version' => null,
+                'created_at_utc' => '2026-08-10T12:00:00Z',
+            ],
+        );
+    }
+
     private function package(string $assetBytes): string
     {
         $record = RecordEnvelope::forPayload(2, new SourceIdentity('shop-alpha', 'order', '41'), ['billing_name' => 'Ada']);

@@ -608,6 +608,38 @@ final class WooSubscriptionDatasetSourceTest extends PluginTestCase
         $this->assertSame(['next_payment' => 1, 'payment_retry' => 0], $report['mirror_values_found']);
     }
 
+    public function testReadMirrorChunksLargeIdListsInBatchesOfFiveHundred(): void
+    {
+        $subscriptions = [];
+        for ($i = 1; $i <= 600; ++$i) {
+            $subscriptions[] = new class($i) {
+                public function __construct(private readonly int $id) {}
+                public function get_id(): int { return $this->id; }
+                public function get_status(): string { return 'active'; }
+                public function get_customer_id(): int { return 1; }
+                public function get_billing_email(): string { return 'user@example.test'; }
+                public function get_date_created(): null { return null; }
+                public function get_date(string $field): int { return 0; }
+                public function get_related_orders(string $returnType, string $relationship): array { return []; }
+                public function get_items(): array { return []; }
+            };
+        }
+
+        $this->seedSource($subscriptions);
+        $this->seedMirror([]);
+        $GLOBALS['_cartshift_test_queries'] = [];
+
+        $this->source()->storageMirrorReport(SubscriptionSelection::all(self::SOURCE_KEY));
+
+        $mirrorQueries = array_values(array_filter(
+            $GLOBALS['_cartshift_test_queries'],
+            static fn (array $entry): bool => $entry[0] === 'get_results'
+                && str_contains((string) $entry[1], 'wc_orders_meta'),
+        ));
+
+        $this->assertCount(2, $mirrorQueries, '600 subscription IDs must be queried in 2 chunks of 500 + 100.');
+    }
+
     // ──────────────────────────────────────────────
     // Helpers
     // ──────────────────────────────────────────────

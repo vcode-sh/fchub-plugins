@@ -700,22 +700,25 @@ final class WooSubscriptionDatasetSource implements SubscriptionDatasetSource
             $idColumn = 'post_id';
         }
 
-        $placeholders = implode(', ', array_fill(0, count($ids), '%d'));
         $keys = implode(', ', array_fill(0, count(self::MIRROR_DATE_META), '%s'));
-
-        $rows = $this->readQuietly($wpdb->prepare(
-            'SELECT ' . $idColumn . ' AS object_id, meta_key, meta_value'
-            . ' FROM `' . $table . '`'
-            . ' WHERE ' . $idColumn . ' IN (' . $placeholders . ')'
-            . ' AND meta_key IN (' . $keys . ')',
-            ...[...$ids, ...array_keys(self::MIRROR_DATE_META)],
-        ));
-
+        $metaKeys = array_keys(self::MIRROR_DATE_META);
         $values = [];
 
-        foreach ($rows as $row) {
-            $values[(int) ($row->object_id ?? 0)][(string) ($row->meta_key ?? '')] =
-                (string) ($row->meta_value ?? '');
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $placeholders = implode(', ', array_fill(0, count($chunk), '%d'));
+
+            $rows = $this->readQuietly($wpdb->prepare(
+                'SELECT ' . $idColumn . ' AS object_id, meta_key, meta_value'
+                . ' FROM `' . $table . '`'
+                . ' WHERE ' . $idColumn . ' IN (' . $placeholders . ')'
+                . ' AND meta_key IN (' . $keys . ')',
+                ...[...$chunk, ...$metaKeys],
+            ));
+
+            foreach ($rows as $row) {
+                $values[(int) ($row->object_id ?? 0)][(string) ($row->meta_key ?? '')] =
+                    (string) ($row->meta_value ?? '');
+            }
         }
 
         return $values;

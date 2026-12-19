@@ -431,7 +431,7 @@ final class MappingControllerTest extends PluginTestCase
             return $wooProductIds;
         };
 
-        $GLOBALS['_cartshift_test_get_results_callback'] = static function (string $query) use ($fcProducts, $variantsById): array {
+        $GLOBALS['_cartshift_test_get_results_callback'] = static function (string $query) use ($fcProducts, $variantsById, $orderCounts): array {
             // MappingController::fcCandidates()
             if (str_contains($query, "post_type = 'fluent-products'")) {
                 $out = [];
@@ -443,49 +443,59 @@ final class MappingControllerTest extends PluginTestCase
                 return $out;
             }
 
-            // MappingController::fcVariants(), per FC post id.
-            if (str_contains($query, 'fct_product_variations')) {
-                foreach ($variantsById as $postId => $variants) {
-                    if (str_contains($query, "post_id = {$postId}")) {
-                        return array_map(
-                            static fn (array $v): object => (object) [
-                                'id'              => $v['id'],
-                                'variation_title' => $v['name'],
-                                'item_price'      => $v['item_price'],
-                                'sku'             => $v['sku'],
-                                // Nullable in FluentCart's own schema, so the
-                                // fixture leaves them absent unless a test says
-                                // otherwise — a hand-built one-time product is
-                                // the common shape and must keep working.
-                                'payment_type'    => $v['payment_type'] ?? null,
-                                'other_info'      => isset($v['other_info'])
-                                    ? (string) json_encode($v['other_info'])
-                                    : null,
-                            ],
-                            $variants,
-                        );
+            // MappingController::orderCountsForProducts(), batched by string meta_value IN (...).
+            if (str_contains($query, 'woocommerce_order_itemmeta')) {
+                $rows = [];
+                foreach ($orderCounts as $productId => $count) {
+                    if (str_contains($query, "'{$productId}'")) {
+                        $rows[] = (object) [
+                            'product_id'  => (string) $productId,
+                            'order_count' => $count,
+                        ];
                     }
                 }
 
-                return [];
+                return $rows;
+            }
+
+            // MappingController::fcVariantsByPosts(), batched via post_id IN (...).
+            if (str_contains($query, 'fct_product_variations')) {
+                $requestedIds = [];
+                if (preg_match('/post_id IN \(([^)]+)\)/', $query, $match) === 1) {
+                    $requestedIds = array_map('intval', explode(',', $match[1]));
+                } elseif (preg_match('/post_id = (\d+)/', $query, $match) === 1) {
+                    $requestedIds = [(int) $match[1]];
+                }
+
+                $rows = [];
+                foreach ($requestedIds as $postId) {
+                    foreach ($variantsById[$postId] ?? [] as $v) {
+                        $rows[] = (object) [
+                            'id'              => $v['id'],
+                            'post_id'         => $postId,
+                            'variation_title' => $v['name'],
+                            'item_price'      => $v['item_price'],
+                            'sku'             => $v['sku'],
+                            // Nullable in FluentCart's own schema, so the
+                            // fixture leaves them absent unless a test says
+                            // otherwise — a hand-built one-time product is
+                            // the common shape and must keep working.
+                            'payment_type'    => $v['payment_type'] ?? null,
+                            'other_info'      => isset($v['other_info'])
+                                ? (string) json_encode($v['other_info'])
+                                : null,
+                        ];
+                    }
+                }
+
+                return $rows;
             }
 
             return [];
         };
 
         $GLOBALS['_cartshift_test_get_var_callback'] = static function (string $query) use ($orderCounts, $wooTotalCount): int {
-            // MappingController::orderCount(), per Woo product id.
-            if (str_contains($query, 'woocommerce_order_itemmeta')) {
-                foreach ($orderCounts as $productId => $count) {
-                    if (str_contains($query, "meta_value = {$productId}")) {
-                        return $count;
-                    }
-                }
-
-                return 0;
-            }
-
-            // MappingController::wooProductCount() — the only other get_var() call rows() makes.
+            // MappingController::wooProductCount() — the only get_var() call rows() makes.
             return $wooTotalCount;
         };
     }
@@ -871,10 +881,29 @@ final class MappingControllerTest extends PluginTestCase
         );
 
         $this->assertCount(
-            2,
+            1,
             $variantQueries,
-            'fct_product_variations must be queried once per FC catalogue product (2), not once more per matched row.',
+            'fct_product_variations must be batch-loaded in one query for the FC catalogue, not once per product or per matched row.',
         );
+    }
+
+    public function testRowsPreloadsDecisionsAndBatchesOrderCountsWithStringPlaceholders(): void
+    {
+        $this->rowsResponse();
+
+        $decisionQueries = array_values(array_filter(
+            $GLOBALS['_cartshift_test_queries'],
+            static fn (array $entry): bool => $entry[0] === 'get_results' && str_contains((string) $entry[1], 'cartshift_product_map'),
+        ));
+        $orderCountQueries = array_values(array_filter(
+            $GLOBALS['_cartshift_test_queries'],
+            static fn (array $entry): bool => $entry[0] === 'get_results' && str_contains((string) $entry[1], 'woocommerce_order_itemmeta'),
+        ));
+
+        $this->assertCount(1, $decisionQueries, 'Saved product map decisions must be preloaded once via all().');
+        $this->assertCount(1, $orderCountQueries, 'Order counts must be batch-loaded once per page.');
+        $this->assertStringContainsString("meta_value IN ('42', '43', '44')", (string) $orderCountQueries[0][1]);
+        $this->assertStringContainsString('GROUP BY oim.meta_value', (string) $orderCountQueries[0][1]);
     }
 
     // ── Candidates carry their own variant block ─────────────

@@ -445,12 +445,21 @@ final class MigrationOrchestrator
                 ? count($retryIds)
                 : ($entityState['total'] ?? $migrator->count());
 
-            foreach ($batch as $record) {
-                if ($this->state->isCancelled()) {
-                    $this->state->setCancelled($currentType);
+            $recordsSinceCancelCheck = 0;
+            $lastCancelCheckAt = microtime(true);
 
-                    return $this->buildCancelledResult();
+            foreach ($batch as $record) {
+                if ($recordsSinceCancelCheck >= 10 || (microtime(true) - $lastCancelCheckAt) >= 2.0) {
+                    $recordsSinceCancelCheck = 0;
+                    $lastCancelCheckAt = microtime(true);
+
+                    if ($this->state->isCancelled()) {
+                        $this->state->setCancelled($currentType);
+
+                        return $this->buildCancelledResult();
+                    }
                 }
+                ++$recordsSinceCancelCheck;
 
                 if ($isDryRun) {
                     // Dry-run: validate without creating records or transactions.
@@ -531,27 +540,31 @@ final class MigrationOrchestrator
                 }
             }
 
-            $this->state->updateProgress(
+            // Re-check cancellation before persisting progress so a cancel that
+            // landed during the tail of the throttled loop is never overwritten.
+            if ($recordsSinceCancelCheck > 0 && $this->state->isCancelled()) {
+                $this->state->setCancelled($currentType);
+
+                return $this->buildCancelledResult();
+            }
+
+            $offsetIncrement = $isRetry ? count($slice) : count($batch);
+            $nextCursor = !$isRetry ? $migrator->cursorFor($batch[array_key_last($batch)]) : null;
+
+            // Persist progress, offset, and keyset cursor in a single atomic option write.
+            // A retry advances by the slice it asked for, not by the records that came back.
+            $this->state->commitBatchProgress(
                 $currentType,
                 $processed,
                 $total,
                 $skipped,
                 $this->reconciledErrors((string) $migrationId, $currentType, $errors),
+                $offsetIncrement,
+                !$isRetry,
+                $nextCursor,
             );
 
-            // A retry advances by the slice it asked for, not by the records that
-            // came back. fetchByIds() drops IDs that no longer resolve, so advancing
-            // by the batch would leave the missing ones in front of the index for
-            // ever and the entity would never finish.
-            $this->state->advanceOffset($isRetry ? count($slice) : count($batch));
-
             if (!$isRetry) {
-                // Advance the cursor to the last record this batch handed out. Doing it
-                // after the loop means a fatal mid-batch replays the batch — harmless,
-                // because every processRecord() short-circuits on an ID-map hit.
-                $nextCursor = $migrator->cursorFor($batch[array_key_last($batch)]);
-                $this->state->setEntityCursor($currentType, $nextCursor);
-
                 // Belt and braces. A cursor that fails to move would spin this entity
                 // for ever; keyset ordering makes that impossible, so if it happens the
                 // migrator is broken and stopping is the only safe answer.
@@ -577,7 +590,7 @@ final class MigrationOrchestrator
             // while the migration runs. Only the per-request array needs clearing.
             $newOffset = $this->state->getCurrentOffset();
             if ($newOffset > 0 && intdiv($newOffset, $batchSize) % 5 === 0) {
-                self::flushRuntimeCache();
+                self::flushRuntimeCache($this->idMap);
 
                 if (function_exists('gc_collect_cycles')) {
                     gc_collect_cycles();
@@ -753,8 +766,10 @@ final class MigrationOrchestrator
      * to clear only their local array and leave the shared server untouched —
      * which is the whole point. Fall back only where the function is absent.
      */
-    public static function flushRuntimeCache(): void
+    public static function flushRuntimeCache(?IdMapRepository $idMap = null): void
     {
+        $idMap?->flushMemo();
+
         if (function_exists('wp_cache_flush_runtime')) {
             wp_cache_flush_runtime();
 

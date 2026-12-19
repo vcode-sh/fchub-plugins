@@ -118,9 +118,11 @@ final class MigrationModule implements ModuleInterface
         // The Action Scheduler handler must be attached on every request, not
         // just admin ones: the request that actually runs a queued batch is a
         // cron or Action Scheduler runner request, and it will not find the hook
-        // unless it was registered at plugin boot.
-        $batchProcessor = $container->get(BatchProcessor::class);
-        $batchProcessor->register();
+        // unless it was registered at plugin boot. Resolve BatchProcessor lazily
+        // so idle frontend requests do not instantiate it or MigrationState.
+        add_action(BatchProcessor::hookName(), static function (string $migrationId) use ($container): void {
+            $container->get(BatchProcessor::class)->handleBatch($migrationId);
+        });
 
         add_action('rest_api_init', static function () use ($container): void {
             foreach (self::CONTROLLERS as $class) {

@@ -210,7 +210,32 @@ final class FailureJournal implements TransferJournal
 
     public function successfulReceipt(string $runId, RecordEnvelope $record, int $generation): ?TransferReceipt
     {
-        return $this->receipts[$this->key($record->identity->entityType, $record->identity->canonical())] ?? null;
+        return $this->findReceipt($runId, $record->identity->entityType, $record->identity->canonical(), $generation);
+    }
+
+    public function findReceipt(string $runId, string $recordKind, string $sourceIdentity, ?int $generation = null): ?TransferReceipt
+    {
+        $receipt = $this->receipts[$this->key($recordKind, $sourceIdentity)] ?? null;
+        if ($receipt === null || $receipt->runId !== $runId || ($generation !== null && $receipt->generation !== $generation)) {
+            return null;
+        }
+        return $receipt;
+    }
+
+    public function stagedRecordKeys(string $runId, int $generation): array
+    {
+        $keys = [];
+        foreach ($this->receipts as $key => $receipt) {
+            if ($receipt->runId === $runId && $receipt->generation === $generation && $receipt->recordKind !== 'catalogue_status') {
+                $keys[$key] = true;
+            }
+        }
+        return $keys;
+    }
+
+    public function countStagedRecords(string $runId, int $generation): int
+    {
+        return count($this->stagedRecordKeys($runId, $generation));
     }
 
     public function commitReceipt(TransferReceipt $receipt): void

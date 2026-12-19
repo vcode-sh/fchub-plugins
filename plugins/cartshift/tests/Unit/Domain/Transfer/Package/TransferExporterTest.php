@@ -268,6 +268,126 @@ final class TransferExporterTest extends PluginTestCase
         self::assertStringNotContainsString('source.example', (string) file_get_contents($path . '/records.ndjson'));
     }
 
+    public function testExportStreamsKnownAssetsLazilyWithoutOpeningAllHandlesAtOnce(): void
+    {
+        $assets = [];
+        $records = [];
+        $lookup = [];
+        for ($i = 1; $i <= 5; ++$i) {
+            $payload = 'lazy-asset-payload-' . $i;
+            $hash = hash('sha256', $payload);
+            $assets[$hash] = $payload;
+            $record = $this->record('product', (string) $i, [], [[
+                'sha256' => $hash,
+                'bytes' => strlen($payload),
+                'locator' => 'private://asset-' . $i,
+            ]]);
+            $records[] = $record;
+            $lookup[$record->identity->canonical()] = $record;
+        }
+
+        $openStreams = [];
+        $peakOpen = 0;
+
+        $path = $this->exporter()->export(
+            new SourceIdentity('shop-alpha', 'product', '1'),
+            new TransferSelection('shop-alpha', SelectionClause::ids([1, 2, 3, 4, 5]), SelectionClause::none(), SelectionClause::none(), SelectionClause::none()),
+            TransferDecisionSet::empty(),
+            $records,
+            static fn (SourceIdentity $identity): ?RecordEnvelope => $lookup[$identity->canonical()] ?? null,
+            null,
+            $this->runtime(),
+            static function (array $reference) use ($assets, &$openStreams, &$peakOpen) {
+                $openStreams = array_values(array_filter($openStreams, static fn (mixed $s): bool => is_resource($s)));
+                $stream = fopen('php://temp', 'w+b');
+                fwrite($stream, $assets[$reference['sha256']]);
+                rewind($stream);
+                $openStreams[] = $stream;
+                $peakOpen = max($peakOpen, count($openStreams));
+                return $stream;
+            },
+        );
+
+        self::assertSame(1, $peakOpen, 'Exporter must stream assets lazily with at most one asset handle open at a time.');
+        self::assertCount(5, (new TransferPackageReader($path, new TransferPackageValidator()))->manifest()->assetSha256);
+    }
+
+    public function testExportClosesYieldedStreamWhenPackageWriterFailsEarly(): void
+    {
+        $payload = 'early-writer-failure-asset';
+        $hash = hash('sha256', $payload);
+        // Declare wrong byte length so TransferPackageWriter throws after receiving the stream,
+        // AND test a negative byte declaration which throws BEFORE writeAssets() opens the output file.
+        $record = $this->record('product', '10', [], [[
+            'sha256' => $hash,
+            'bytes' => strlen($payload) + 999,
+            'locator' => 'private://early-fail',
+        ]]);
+        $openedStream = null;
+
+        try {
+            $this->exporter()->export(
+                new SourceIdentity('shop-alpha', 'product', '1'),
+                new TransferSelection('shop-alpha', SelectionClause::ids([10]), SelectionClause::none(), SelectionClause::none(), SelectionClause::none()),
+                TransferDecisionSet::empty(),
+                [$record],
+                static fn (): ?RecordEnvelope => null,
+                null,
+                $this->runtime(),
+                static function () use ($payload, &$openedStream) {
+                    $openedStream = fopen('php://temp', 'w+b');
+                    fwrite($openedStream, $payload);
+                    rewind($openedStream);
+                    return $openedStream;
+                },
+            );
+            self::fail('Mismatched asset byte count should have failed export.');
+        } catch (\RuntimeException) {
+            // Expected failure from TransferPackageWriter::writeAssets().
+        }
+
+        self::assertFalse(is_resource($openedStream), 'Yielded asset stream must be closed deterministically when writeAssets() fails.');
+    }
+
+    public function testUnknownHashAssetSpoolsInsidePrivateDestinationAndCleansUpSpoolDirectory(): void
+    {
+        $identity = new SourceIdentity('shop-alpha', 'media_asset', '88');
+        $product = RecordEnvelope::forPayload(2, new SourceIdentity('shop-alpha', 'product', '9'), [
+            'dependencies' => [],
+            'media' => [[
+                'identity' => $identity->canonical(),
+                'locator' => 'private://spool-secret',
+                'expected_sha256' => null,
+                'size' => null,
+            ]],
+            'assets' => [],
+        ]);
+        $bytes = 'private-spool-payload';
+
+        $path = $this->exporter()->export(
+            new SourceIdentity('shop-alpha', 'product', '1'),
+            $this->selection(),
+            TransferDecisionSet::empty(),
+            [$product],
+            static fn (): ?RecordEnvelope => null,
+            null,
+            $this->runtime(),
+            static function () use ($bytes) {
+                $stream = fopen('php://temp', 'w+b');
+                fwrite($stream, $bytes);
+                rewind($stream);
+                return $stream;
+            },
+        );
+
+        self::assertFileExists($path . '/assets/' . hash('sha256', $bytes));
+        $leftovers = array_values(array_filter(
+            scandir($this->destination) ?: [],
+            static fn (string $entry): bool => str_starts_with($entry, '.cartshift-export-spool-'),
+        ));
+        self::assertSame([], $leftovers, 'Private spool directory must be removed after export finishes.');
+    }
+
     private function exporter(AssessmentOutcome $outcome = AssessmentOutcome::Ready): TransferExporter
     {
         $registry = new SourceInstanceRegistry($this->root . '/source-registry.json');

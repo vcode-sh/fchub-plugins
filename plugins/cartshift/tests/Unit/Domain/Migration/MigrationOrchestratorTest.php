@@ -186,6 +186,55 @@ final class MigrationOrchestratorTest extends PluginTestCase
         $this->assertSame('cancelled', $result['status']);
     }
 
+    public function testConcurrentCancellationDuringSmallBatchIsNotOverwrittenByCommitBatchProgress(): void
+    {
+        $processed = 0;
+        $migrator = new class($processed) implements MigratorInterface {
+            public function __construct(private int &$processed) {}
+            public function entityType(): string { return 'product'; }
+            public function count(): int { return 5; }
+            public function migratedCount(): int { return $this->processed; }
+            public function initialize(): void {}
+            public function initializeSimulated(): void {}
+            public function fetchBatch(string|int|null $cursor, int $limit): array
+            {
+                return $cursor === null
+                    ? [(object) ['id' => 1], (object) ['id' => 2], (object) ['id' => 3], (object) ['id' => 4], (object) ['id' => 5]]
+                    : [];
+            }
+            public function fetchByIds(array $wcIds): array { return []; }
+            public function cursorFor(mixed $record): string|int { return (int) $record->id; }
+            public function processRecord(mixed $record): int|false
+            {
+                ++$this->processed;
+                if ($this->processed === 3) {
+                    // Simulate another request cancelling mid-batch below the 10-record throttle.
+                    $option = $GLOBALS['_cartshift_test_options']['cartshift_migration_state'];
+                    $option['status'] = 'cancelled';
+                    $GLOBALS['_cartshift_test_options']['cartshift_migration_state'] = $option;
+                }
+                return 100 + (int) $record->id;
+            }
+            public function validateRecord(mixed $record): bool { return true; }
+            public function getRecordId(mixed $record): string { return (string) $record->id; }
+            public function useScope(\CartShift\Domain\Scope\MigrationScope $scope): void {}
+        };
+
+        $orchestrator = new MigrationOrchestrator(
+            [$migrator],
+            $this->state,
+            $this->idMap,
+            $this->log,
+        );
+
+        $result = $orchestrator->startMigration(['product']);
+
+        $this->assertFalse($result['continue']);
+        $this->assertSame('cancelled', $result['status']);
+        $this->assertSame('cancelled', $GLOBALS['_cartshift_test_options']['cartshift_migration_state']['status']);
+        $this->assertSame('cancelled', $GLOBALS['_cartshift_test_options']['cartshift_migration_state']['entities']['product']['status']);
+    }
+
     public function testEntityTypesFilterApplied(): void
     {
         // Register a filter that adds 'customer' to the entity types.

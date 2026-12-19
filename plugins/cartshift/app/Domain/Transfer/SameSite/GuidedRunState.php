@@ -150,9 +150,10 @@ final readonly class GuidedRunState
                 || !is_bool($result['subscription_release_required'] ?? null))) {
             throw new \RuntimeException('guided_subscription_cutover_result_invalid');
         }
+        $stageContinues = $verb === 'stage' && ($result['state'] ?? null) === 'staging';
         $skipEmptyCutover = $verb === 'prepare-subscription-cutover'
             && $result['subscription_cutover_required'] === false;
-        $next = $this->nextStep + ($skipEmptyCutover ? 3 : 1);
+        $next = $stageContinues ? $this->nextStep : $this->nextStep + ($skipEmptyCutover ? 3 : 1);
         $phase = $verb === 'prepare-subscription-cutover'
             && $result['subscription_release_required'] === true
             ? self::AWAITING_RENEWAL_PAUSE

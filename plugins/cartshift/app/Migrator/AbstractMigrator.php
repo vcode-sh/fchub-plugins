@@ -302,7 +302,8 @@ abstract class AbstractMigrator implements MigratorInterface
 
         return (int) $wpdb->get_var($wpdb->prepare(
             "SELECT COUNT(*) FROM {$table}
-             WHERE entity_type IN ({$placeholders}) AND is_simulated = 0",
+             WHERE source_key = %s AND entity_type IN ({$placeholders}) AND is_simulated = 0",
+            $this->idMap->sourceKey(),
             ...$types,
         ));
     }

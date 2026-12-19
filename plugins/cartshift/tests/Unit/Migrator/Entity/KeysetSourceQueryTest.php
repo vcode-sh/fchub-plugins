@@ -206,6 +206,7 @@ final class KeysetSourceQueryTest extends PluginTestCase
         ));
 
         $this->assertCount(1, $counts);
+        $this->assertStringContainsString("source_key = 'local'", $counts[0]);
         $this->assertStringContainsString("entity_type IN ('order')", $counts[0]);
     }
 

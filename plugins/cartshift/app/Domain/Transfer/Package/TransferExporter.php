@@ -110,35 +110,59 @@ final readonly class TransferExporter
             }
         }
 
-        $assets = [];
+        $assetEntries = [];
         $resolvedHashes = [];
+        $spoolDir = null;
+        $spoolFiles = [];
         try {
             foreach ($references as $reference) {
+                if ($reference['sha256'] !== null) {
+                    $hash = $reference['sha256'];
+                    $resolvedHashes[$reference['identity']] = $hash;
+                    if (!isset($assetEntries[$hash])) {
+                        $assetEntries[$hash] = [
+                            'sha256' => $hash,
+                            'bytes' => $reference['bytes'],
+                            'reference' => $reference,
+                            'spool_path' => null,
+                        ];
+                    }
+                    continue;
+                }
+
                 $stream = $assetOpener($reference);
                 if (!is_resource($stream) || get_resource_type($stream) !== 'stream') {
                     if (is_resource($stream)) fclose($stream);
                     throw new SourceRecordException('asset_missing', 'Approved asset opener returned no readable stream.');
                 }
-                if ($reference['sha256'] === null) {
-                    [$hash, $bytes, $stream] = $this->hashAndSpool($stream);
-                    $reference['sha256'] = $hash;
-                    $reference['bytes'] = $bytes;
-                }
-                $resolvedHashes[$reference['identity']] = $reference['sha256'];
-                if (isset($assets[$reference['sha256']])) {
-                    fclose($stream);
+                $spoolDir ??= $this->createPrivateSpoolDirectory($runtime);
+                [$hash, $bytes, $spoolPath] = $this->hashAndSpoolToFile($stream, $spoolDir);
+                $spoolFiles[] = $spoolPath;
+                $resolvedHashes[$reference['identity']] = $hash;
+                if (isset($assetEntries[$hash])) {
+                    @unlink($spoolPath);
                     continue;
                 }
-                $assets[$reference['sha256']] = ['sha256' => $reference['sha256'], 'bytes' => $reference['bytes'], 'stream' => $stream];
+                $assetEntries[$hash] = [
+                    'sha256' => $hash,
+                    'bytes' => $bytes,
+                    'reference' => $reference,
+                    'spool_path' => $spoolPath,
+                ];
             }
-            ksort($assets);
+            ksort($assetEntries);
             $packageRecords = array_map(fn (RecordEnvelope $record): RecordEnvelope => $this->sanitizeForPackage($record, $resolvedHashes), $validated->orderedRecords);
-            return $this->writer->write($source, $selection, $packageRecords, array_values($assets), $runtime);
-        } catch (\Throwable $exception) {
-            foreach ($assets as $asset) {
-                if (is_resource($asset['stream'])) fclose($asset['stream']);
+            $lazyAssets = $this->lazyAssetStreams($assetEntries, $assetOpener);
+            return $this->writer->write($source, $selection, $packageRecords, $lazyAssets, $runtime);
+        } finally {
+            foreach ($spoolFiles as $spoolPath) {
+                if (is_file($spoolPath)) {
+                    @unlink($spoolPath);
+                }
             }
-            throw $exception;
+            if ($spoolDir !== null && is_dir($spoolDir) && !is_link($spoolDir)) {
+                @rmdir($spoolDir);
+            }
         }
     }
 
@@ -228,14 +252,65 @@ final readonly class TransferExporter
         return 'https://cartshift-package.invalid/assets/' . $sha256 . '/' . rawurlencode($name);
     }
 
-    /** @param resource $source @return array{string, int, resource} */
-    private function hashAndSpool(mixed $source): array
+    /**
+     * Open and yield each asset stream lazily so only one asset FD is open at a time.
+     *
+     * @param array<string, array{sha256: string, bytes: int|null, reference: array{identity:string,sha256:string|null,bytes:int|null,locator:string}, spool_path: string|null}> $assetEntries
+     * @param callable(array{identity:string,sha256:string|null,bytes:int|null,locator:string}): resource $assetOpener
+     * @return \Generator<int, array{sha256: string, bytes: int|null, stream: resource}>
+     */
+    private function lazyAssetStreams(array $assetEntries, callable $assetOpener): \Generator
     {
-        $spool = fopen('php://temp/maxmemory:1048576', 'w+b');
+        foreach ($assetEntries as $entry) {
+            if ($entry['spool_path'] !== null) {
+                $stream = fopen($entry['spool_path'], 'rb');
+                if (!is_resource($stream)) {
+                    throw new SourceRecordException('asset_spool_failed', 'Private asset spool could not be reopened.');
+                }
+            } else {
+                $stream = $assetOpener($entry['reference']);
+                if (!is_resource($stream) || get_resource_type($stream) !== 'stream') {
+                    if (is_resource($stream)) fclose($stream);
+                    throw new SourceRecordException('asset_missing', 'Approved asset opener returned no readable stream.');
+                }
+            }
+
+            try {
+                yield [
+                    'sha256' => $entry['sha256'],
+                    'bytes' => $entry['bytes'],
+                    'stream' => $stream,
+                ];
+            } finally {
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
+            }
+        }
+    }
+
+    /** @param array<string, mixed> $runtime */
+    private function createPrivateSpoolDirectory(array $runtime): string
+    {
+        $destination = TransferPackagePath::destination((string) ($runtime['destination'] ?? ''));
+        $spoolDir = $destination . '/.cartshift-export-spool-' . bin2hex(random_bytes(12));
+        if (!mkdir($spoolDir, 0700)) {
+            throw new SourceRecordException('asset_spool_failed', 'Private asset spool directory could not be created.');
+        }
+        chmod($spoolDir, 0700);
+        return $spoolDir;
+    }
+
+    /** @param resource $source @return array{string, int, string} */
+    private function hashAndSpoolToFile(mixed $source, string $spoolDir): array
+    {
+        $spoolPath = $spoolDir . '/' . bin2hex(random_bytes(12));
+        $spool = fopen($spoolPath, 'x+b');
         if (!is_resource($spool)) {
             fclose($source);
             throw new SourceRecordException('asset_spool_failed', 'Private asset spool could not be opened.');
         }
+        chmod($spoolPath, 0600);
         $hash = hash_init('sha256');
         $bytes = 0;
         try {
@@ -247,13 +322,17 @@ final readonly class TransferExporter
                 hash_update($hash, $chunk);
                 $bytes += strlen($chunk);
             }
-            rewind($spool);
+            if (!fflush($spool)) {
+                throw new SourceRecordException('asset_spool_failed', 'Private asset spool could not be flushed.');
+            }
         } catch (\Throwable $exception) {
             fclose($spool);
+            @unlink($spoolPath);
             throw $exception;
         } finally {
             fclose($source);
         }
-        return [hash_final($hash), $bytes, $spool];
+        fclose($spool);
+        return [hash_final($hash), $bytes, $spoolPath];
     }
 }

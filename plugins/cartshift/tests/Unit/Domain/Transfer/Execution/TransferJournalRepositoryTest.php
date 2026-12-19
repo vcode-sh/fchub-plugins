@@ -395,6 +395,86 @@ final class TransferJournalRepositoryTest extends PluginTestCase
 
         self::assertSame(['rolled_back'], array_values(array_unique(array_column($database->maps, 'record_state'))));
     }
+
+    public function testFindReceiptStagedRecordKeysAndCountStagedRecordsExcludeCatalogueStatus(): void
+    {
+        $database = new ExecutionJournalDatabase();
+        $GLOBALS['wpdb'] = $database;
+        $prepared = new PreparedTransfer(
+            'run-indexed-22', '/srv/private/package', str_repeat('1', 64),
+            new TargetStateFingerprint(...array_map(static fn (string $digit): string => str_repeat($digit, 64), ['1', '2', '3', '4', '5', '6', '7'])),
+            'rehearsal', [], false, '2026-08-10T12:00:00Z', 'shop-alpha',
+        );
+        $descriptors = new PreparedTransferRepository($this->directory);
+        $descriptors->save($prepared);
+        $journal = new TransferJournalRepository($descriptors, $database);
+        $journal->start($prepared);
+
+        $product1 = new TransferReceipt(
+            $prepared->runId, 'product', 'shop-alpha:product:1', 1, str_repeat('a', 64),
+            'created', ['primary' => 101], null, str_repeat('b', 64), 1,
+            '2026-08-10T12:00:00Z', '2026-08-10T12:00:01Z',
+        );
+        $product2 = new TransferReceipt(
+            $prepared->runId, 'product', 'shop-alpha:product:2', 1, str_repeat('c', 64),
+            'created', ['primary' => 102], null, str_repeat('d', 64), 2,
+            '2026-08-10T12:00:02Z', '2026-08-10T12:00:03Z',
+        );
+        $catalogueStatus = new TransferReceipt(
+            $prepared->runId, 'catalogue_status', 'shop-alpha:product:1', 1, str_repeat('a', 64),
+            'catalogue_status', ['primary' => 101], str_repeat('b', 64), str_repeat('e', 64), 1_000_001,
+            '2026-08-10T12:00:04Z', '2026-08-10T12:00:05Z',
+        );
+
+        DatabaseTransaction::begin();
+        $journal->commitReceipt($product1);
+        $journal->commitReceipt($product2);
+        $journal->commitReceipt($catalogueStatus);
+        DatabaseTransaction::commit();
+
+        $found = $journal->findReceipt($prepared->runId, 'catalogue_status', 'shop-alpha:product:1', 1);
+        self::assertSame($catalogueStatus->toArray(), $found?->toArray());
+        self::assertNull($journal->findReceipt($prepared->runId, 'catalogue_status', 'shop-alpha:product:2', 1));
+        self::assertSame(
+            ['product|shop-alpha:product:1' => true, 'product|shop-alpha:product:2' => true],
+            $journal->stagedRecordKeys($prepared->runId, 1),
+        );
+        self::assertSame(2, $journal->countStagedRecords($prepared->runId, 1));
+    }
+
+    public function testFindReceiptWithoutGenerationDetectsCrossGenerationDuplicates(): void
+    {
+        $database = new ExecutionJournalDatabase();
+        $GLOBALS['wpdb'] = $database;
+        $prepared = new PreparedTransfer(
+            'run-crossgen-22', '/srv/private/package', str_repeat('1', 64),
+            new TargetStateFingerprint(...array_map(static fn (string $digit): string => str_repeat($digit, 64), ['1', '2', '3', '4', '5', '6', '7'])),
+            'rehearsal', [], false, '2026-08-10T12:00:00Z', 'shop-alpha',
+        );
+        $descriptors = new PreparedTransferRepository($this->directory);
+        $descriptors->save($prepared);
+        $journal = new TransferJournalRepository($descriptors, $database);
+        $journal->start($prepared);
+
+        $gen1 = new TransferReceipt(
+            $prepared->runId, 'catalogue_status', 'shop-alpha:product:1', 1, str_repeat('a', 64),
+            'catalogue_status', ['primary' => 101], str_repeat('b', 64), str_repeat('c', 64), 1_000_001,
+            '2026-08-10T12:00:00Z', '2026-08-10T12:00:01Z',
+        );
+        $gen2 = new TransferReceipt(
+            $prepared->runId, 'catalogue_status', 'shop-alpha:product:1', 2, str_repeat('a', 64),
+            'catalogue_status', ['primary' => 101], str_repeat('b', 64), str_repeat('d', 64), 1_000_001,
+            '2026-08-10T12:00:02Z', '2026-08-10T12:00:03Z',
+        );
+
+        DatabaseTransaction::begin();
+        $journal->commitReceipt($gen1);
+        $journal->commitReceipt($gen2);
+        DatabaseTransaction::commit();
+
+        $this->expectExceptionMessage('transfer_outbox_duplicate');
+        $journal->findReceipt($prepared->runId, 'catalogue_status', 'shop-alpha:product:1');
+    }
 }
 
 final class ExecutionJournalDatabase extends \wpdb
@@ -444,6 +524,19 @@ final class ExecutionJournalDatabase extends \wpdb
         return 0;
     }
 
+    public function get_var(string $query): string|int|float|null
+    {
+        if (str_contains($query, 'COUNT(*)') && str_contains($query, 'cartshift_transfer_outbox')) {
+            $rows = array_filter($this->outbox, static function (array $row) use ($query): bool {
+                if (!str_contains($query, "'" . $row['run_id'] . "'")) return false;
+                if (str_contains($query, "record_kind <> 'catalogue_status'") && $row['record_kind'] === 'catalogue_status') return false;
+                return true;
+            });
+            return count($rows);
+        }
+        return parent::get_var($query);
+    }
+
     public function get_results(string $query, string $output = OBJECT): array
     {
         if (str_contains($query, 'cartshift_transfer_runs')) {
@@ -453,6 +546,8 @@ final class ExecutionJournalDatabase extends \wpdb
             $rows = array_values(array_filter($this->outbox, function (array $row) use ($query): bool {
                 if (!str_contains($query, "'" . $row['run_id'] . "'")) return false;
                 if (str_contains($query, 'exported_at IS NULL') && $row['exported_at'] !== null) return false;
+                if (str_contains($query, "record_kind <> 'catalogue_status'") && $row['record_kind'] === 'catalogue_status') return false;
+                if (str_contains($query, "record_kind = '") && !str_contains($query, "record_kind = '" . $row['record_kind'] . "'")) return false;
                 if (str_contains($query, "source_identity = '") && !str_contains($query, "'" . $row['source_identity'] . "'")) return false;
                 return true;
             }));

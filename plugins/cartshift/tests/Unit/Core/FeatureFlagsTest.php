@@ -89,4 +89,33 @@ final class FeatureFlagsTest extends PluginTestCase
 
         $this->assertSame(['a' => true, 'b' => false, 'c' => false], FeatureFlags::fromWordPress()->all());
     }
+
+    public function testModuleRegistryDefersFeatureFlagsResolutionForAlwaysEnabledCoreModules(): void
+    {
+        $resolved = 0;
+        $container = new \CartShift\Core\Container();
+        $container->singleton(FeatureFlags::class, static function () use (&$resolved): FeatureFlags {
+            ++$resolved;
+            return FeatureFlags::fromWordPress();
+        });
+
+        $registered = [];
+        $coreModule = new class($registered) implements \CartShift\Core\Contracts\ModuleInterface {
+            /** @param list<string> $registered */
+            public function __construct(private array &$registered) {}
+            public function key(): string { return FeatureFlags::MIGRATION; }
+            public function register(\CartShift\Core\Container $container): void { $this->registered[] = $this->key(); }
+        };
+
+        $registry = new \CartShift\Core\ModuleRegistry($container);
+        $registry->add($coreModule);
+        $registry->boot();
+
+        $this->assertSame([FeatureFlags::MIGRATION], $registered);
+        $this->assertSame(
+            0,
+            $resolved,
+            'Core always-enabled modules must not eagerly resolve FeatureFlags during plugins_loaded before REST_REQUEST is defined.',
+        );
+    }
 }
