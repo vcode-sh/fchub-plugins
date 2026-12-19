@@ -49,77 +49,130 @@ class RefundHandler
             return ['error' => __('No original invoice found.', 'fchub-fakturownia')];
         }
 
-        // Prevent duplicate corrections
-        $existingCorrectionId = $order->getMeta('_fakturownia_correction_id');
-        if ($existingCorrectionId) {
+        // Fast-path check before acquiring advisory lock
+        if ($order->getMeta('_fakturownia_correction_id')) {
             return ['error' => __('Correction invoice already exists.', 'fchub-fakturownia')];
         }
 
-        $reason = mb_substr(sprintf(
-            /* translators: %s: FluentCart order number. */
-            __('Refund - Order #%s', 'fchub-fakturownia'),
-            $order->invoice_no ?: $order->id
-        ), 0, 256);
-
-        $sendToKsef = FakturowniaSettings::isKsefAutoSend();
-
-        // Fetch original invoice to build explicit zero-out correction positions
-        $originalInvoice = $this->api->getInvoice((int) $originalInvoiceId);
-
-        if (!isset($originalInvoice['error']) && !empty($originalInvoice['positions'])) {
-            $positions = $this->buildZeroCorrectionPositions($originalInvoice);
-            $result = $this->api->createCorrection((int) $originalInvoiceId, $reason, $positions, $sendToKsef);
-        } else {
-            // Fallback: position-less correction (Fakturownia auto-zeroes)
-            $result = $this->api->createCorrection((int) $originalInvoiceId, $reason, [], $sendToKsef);
+        $lockName = $this->acquireOrderLock((int) $order->id);
+        if ($lockName === false) {
+            return ['error' => __('Correction invoice creation is already in progress for this order.', 'fchub-fakturownia')];
         }
 
-        if (isset($result['error'])) {
+        try {
+            // Re-check meta after lock acquisition to prevent concurrent duplicate corrections.
+            if ($order->getMeta('_fakturownia_correction_id')) {
+                return ['error' => __('Correction invoice already exists.', 'fchub-fakturownia')];
+            }
+
+            $reason = mb_substr(sprintf(
+                /* translators: %s: FluentCart order number. */
+                __('Refund - Order #%s', 'fchub-fakturownia'),
+                $order->invoice_no ?: $order->id
+            ), 0, 256);
+
+            $sendToKsef = FakturowniaSettings::isKsefAutoSend();
+
+            // Fetch original invoice to build explicit zero-out correction positions
+            $originalInvoice = $this->api->getInvoice((int) $originalInvoiceId);
+
+            if (!isset($originalInvoice['error']) && !empty($originalInvoice['positions'])) {
+                $positions = $this->buildZeroCorrectionPositions($originalInvoice);
+                $result = $this->api->createCorrection((int) $originalInvoiceId, $reason, $positions, $sendToKsef);
+            } else {
+                // Fallback: position-less correction (Fakturownia auto-zeroes)
+                $result = $this->api->createCorrection((int) $originalInvoiceId, $reason, [], $sendToKsef);
+            }
+
+            if (isset($result['error'])) {
+                $order->addLog(
+                    __('Fakturownia: Correction invoice failed', 'fchub-fakturownia'),
+                    $result['error'],
+                    'error',
+                    'Fakturownia'
+                );
+                return $result;
+            }
+
+            // Store correction meta
+            $order->updateMeta('_fakturownia_correction_id', Arr::get($result, 'id'));
+            $order->updateMeta('_fakturownia_correction_number', Arr::get($result, 'number', ''));
+
+            // Track KSeF status if submitted — normalize demo_ prefix from sandbox
+            if ($sendToKsef) {
+                $govStatus = Arr::get($result, 'gov_status');
+                if ($govStatus) {
+                    if (str_starts_with($govStatus, 'demo_')) {
+                        $govStatus = substr($govStatus, 5);
+                    }
+                    $order->updateMeta('_fakturownia_correction_ksef_status', $govStatus);
+                }
+                $govId = Arr::get($result, 'gov_id');
+                if ($govId) {
+                    $order->updateMeta('_fakturownia_correction_ksef_id', $govId);
+                }
+                $govLink = Arr::get($result, 'gov_verification_link');
+                if ($govLink) {
+                    $order->updateMeta('_fakturownia_correction_ksef_link', $govLink);
+                }
+            }
+
             $order->addLog(
-                __('Fakturownia: Correction invoice failed', 'fchub-fakturownia'),
-                $result['error'],
-                'error',
+                __('Fakturownia: Correction invoice created', 'fchub-fakturownia'),
+                sprintf(
+                    /* translators: 1: correction number, 2: original invoice number. */
+                    __('Correction %1$s created for invoice %2$s', 'fchub-fakturownia'),
+                    Arr::get($result, 'number', ''),
+                    $order->getMeta('_fakturownia_invoice_number')
+                ),
+                'info',
                 'Fakturownia'
             );
+
             return $result;
+        } finally {
+            $this->releaseOrderLock($lockName);
+        }
+    }
+
+    /**
+     * Acquire a per-order MySQL advisory lock to prevent concurrent duplicate corrections.
+     *
+     * @return string|null|false Lock name on success, null when $wpdb is unavailable, false on contention.
+     */
+    private function acquireOrderLock(int $orderId)
+    {
+        global $wpdb;
+
+        if ($orderId <= 0 || !is_object($wpdb) || !method_exists($wpdb, 'prepare') || !method_exists($wpdb, 'get_var')) {
+            return null;
         }
 
-        // Store correction meta
-        $order->updateMeta('_fakturownia_correction_id', Arr::get($result, 'id'));
-        $order->updateMeta('_fakturownia_correction_number', Arr::get($result, 'number', ''));
+        $lockName = 'fchub_fkt_corr_' . $orderId;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Advisory lock coordination.
+        $acquired = $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lockName, 5));
 
-        // Track KSeF status if submitted — normalize demo_ prefix from sandbox
-        if ($sendToKsef) {
-            $govStatus = Arr::get($result, 'gov_status');
-            if ($govStatus) {
-                if (str_starts_with($govStatus, 'demo_')) {
-                    $govStatus = substr($govStatus, 5);
-                }
-                $order->updateMeta('_fakturownia_correction_ksef_status', $govStatus);
-            }
-            $govId = Arr::get($result, 'gov_id');
-            if ($govId) {
-                $order->updateMeta('_fakturownia_correction_ksef_id', $govId);
-            }
-            $govLink = Arr::get($result, 'gov_verification_link');
-            if ($govLink) {
-                $order->updateMeta('_fakturownia_correction_ksef_link', $govLink);
-            }
+        if ($acquired === null || (int) $acquired !== 1) {
+            return false;
         }
 
-        $order->addLog(
-            __('Fakturownia: Correction invoice created', 'fchub-fakturownia'),
-            sprintf(
-                /* translators: 1: correction number, 2: original invoice number. */
-                __('Correction %1$s created for invoice %2$s', 'fchub-fakturownia'),
-                Arr::get($result, 'number', ''),
-                $order->getMeta('_fakturownia_invoice_number')
-            ),
-            'info',
-            'Fakturownia'
-        );
+        return $lockName;
+    }
 
-        return $result;
+    private function releaseOrderLock(?string $lockName): void
+    {
+        if ($lockName === null || $lockName === '') {
+            return;
+        }
+
+        global $wpdb;
+
+        if (!is_object($wpdb) || !method_exists($wpdb, 'prepare') || !method_exists($wpdb, 'get_var')) {
+            return;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Advisory lock coordination.
+        $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lockName));
     }
 
     /**

@@ -20,4 +20,13 @@ namespace FluentCart\App\Models;
  */
 class Order
 {
+    /**
+     * @phpstan-impure
+     * @param string $metaKey
+     * @param mixed $defaultValue
+     * @return mixed
+     */
+    public function getMeta($metaKey, $defaultValue = false)
+    {
+    }
 }

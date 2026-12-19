@@ -37,6 +37,8 @@
             wrapper.style.display = this.checked ? '' : 'none';
             if (!this.checked) {
                 nipField.value = '';
+                nipField.dispatchEvent(new Event('input', { bubbles: true }));
+                nipField.dispatchEvent(new Event('change', { bubbles: true }));
             }
         });
     }

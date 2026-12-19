@@ -3,16 +3,25 @@
 
     var settings = window.FCHubFakturowniaAdmin || {};
     var settingsLabel = settings.settingsLabel || 'Settings';
-    var observer = new MutationObserver(function () {
+    var observer = null;
+
+    function isIntegrationsRoute() {
+        var hash = window.location.hash || '';
+        return hash === '#/integrations' || hash === '#/integrations/' || hash.indexOf('#/integrations?') === 0;
+    }
+
+    function linkFakturowniaCard() {
         var cards = document.querySelectorAll('.fct-integration-card');
+        var linked = false;
 
         cards.forEach(function (card) {
-            if (card.dataset.fchubLinked) {
+            var title = card.querySelector('.title');
+            if (!title || title.textContent.indexOf('Fakturownia') === -1) {
                 return;
             }
 
-            var title = card.querySelector('.title');
-            if (!title || title.textContent.indexOf('Fakturownia') === -1) {
+            linked = true;
+            if (card.dataset.fchubLinked) {
                 return;
             }
 
@@ -55,10 +64,69 @@
                 }
                 window.location.hash = '#/integrations/fakturownia';
             });
-
-            observer.disconnect();
         });
-    });
 
-    observer.observe(document.body, { childList: true, subtree: true });
+        return linked;
+    }
+
+    function stopObserving() {
+        if (observer) {
+            observer.disconnect();
+            observer = null;
+        }
+    }
+
+    function watchIntegrationsRoute() {
+        stopObserving();
+
+        if (!isIntegrationsRoute()) {
+            return;
+        }
+
+        if (linkFakturowniaCard()) {
+            return;
+        }
+
+        var root = document.getElementById('fluent_cart_plugin_app')
+            || document.getElementById('fluent_cart_app')
+            || document.body;
+        if (!root) {
+            return;
+        }
+
+        observer = new MutationObserver(function () {
+            if (!isIntegrationsRoute() || linkFakturowniaCard()) {
+                stopObserving();
+            }
+        });
+        observer.observe(root, { childList: true, subtree: true });
+    }
+
+    function wrapHistoryMethod(methodName) {
+        if (!window.history || typeof window.history[methodName] !== 'function') {
+            return;
+        }
+        var original = window.history[methodName];
+        window.history[methodName] = function () {
+            var result = original.apply(this, arguments);
+            window.dispatchEvent(new Event('fchub_fakturownia_route_change'));
+            return result;
+        };
+    }
+
+    if (!window.__fchubFakturowniaHistoryWrapped) {
+        window.__fchubFakturowniaHistoryWrapped = true;
+        wrapHistoryMethod('pushState');
+        wrapHistoryMethod('replaceState');
+    }
+
+    window.addEventListener('hashchange', watchIntegrationsRoute);
+    window.addEventListener('popstate', watchIntegrationsRoute);
+    window.addEventListener('fchub_fakturownia_route_change', watchIntegrationsRoute);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', watchIntegrationsRoute);
+    } else {
+        watchIntegrationsRoute();
+    }
 })();

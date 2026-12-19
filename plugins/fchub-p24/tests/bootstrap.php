@@ -242,6 +242,7 @@ if (!class_exists('FluentCart\\App\\Modules\\PaymentMethods\\Core\\BaseGatewaySe
 
         public function __construct() {
             $this->settings = wp_parse_args([
+                'is_active' => 'yes',
                 'test_merchant_id' => '383989',
                 'test_shop_id' => '383989',
                 'test_crc_key' => 'test-crc-key',
@@ -262,6 +263,7 @@ if (!class_exists('FluentCart\\App\\Helpers\\Status')) {
         const TRANSACTION_SUCCEEDED = 'succeeded';
         const TRANSACTION_PENDING = 'pending';
         const TRANSACTION_FAILED = 'failed';
+        const TRANSACTION_TYPE_CHARGE = 'charge';
     }
     class_alias('FluentCart_Status', 'FluentCart\\App\\Helpers\\Status');
 }
@@ -302,12 +304,39 @@ if (!class_exists('FluentCart\\App\\Services\\Payments\\Refund')) {
 if (!class_exists('FluentCart\\App\\Models\\OrderTransaction')) {
     class FluentCart_OrderTransaction {
         public static $mockResult = null;
-        public $uuid, $id, $order_id, $status, $total, $currency, $meta, $vendor_charge_id, $subscription_id, $order;
+        public static $mockResults = [];
+        public $uuid, $id, $order_id, $status, $total, $currency, $meta, $vendor_charge_id, $subscription_id, $order, $transaction_type, $payment_method;
         public static function query() { return new FluentCart_OTQueryBuilder(); }
     }
     class FluentCart_OTQueryBuilder {
-        public function where($col, $val) { return $this; }
-        public function first() { return FluentCart_OrderTransaction::$mockResult; }
+        private array $wheres = [];
+        public function where($col, $val) { $this->wheres[$col] = $val; return $this; }
+        public function first() {
+            $candidates = FluentCart_OrderTransaction::$mockResults;
+            if (FluentCart_OrderTransaction::$mockResult !== null) {
+                $candidates[] = FluentCart_OrderTransaction::$mockResult;
+            }
+            foreach ($candidates as $candidate) {
+                if (!is_object($candidate)) {
+                    continue;
+                }
+                $matches = true;
+                foreach ($this->wheres as $col => $val) {
+                    $actual = $candidate->{$col} ?? null;
+                    if ($col === 'order_id' && $actual === null) {
+                        continue;
+                    }
+                    if ((string) $actual !== (string) $val) {
+                        $matches = false;
+                        break;
+                    }
+                }
+                if ($matches) {
+                    return $candidate;
+                }
+            }
+            return null;
+        }
         public function latest() { return $this; }
     }
     class_alias('FluentCart_OrderTransaction', 'FluentCart\\App\\Models\\OrderTransaction');
@@ -461,11 +490,57 @@ if (!class_exists('FluentCart\\App\\Models\\Subscription')) {
         }
     }
     class FluentCart_SubscriptionQueryBuilder {
-        public function where($col, $val) { return $this; }
+        private array $wheres = [];
+        public function where($col, $val) { $this->wheres[$col] = $val; return $this; }
         public function get() { return FluentCart_Subscription::$mockResults; }
-        public function first() { return FluentCart_Subscription::$mockResult; }
+        public function first() {
+            if (FluentCart_Subscription::$mockResult !== null) {
+                return FluentCart_Subscription::$mockResult;
+            }
+            if (isset($this->wheres['id'])) {
+                foreach (FluentCart_Subscription::$mockResults as $sub) {
+                    if (is_object($sub) && (string) ($sub->id ?? '') === (string) $this->wheres['id']) {
+                        return $sub;
+                    }
+                }
+            }
+            return null;
+        }
     }
     class_alias('FluentCart_Subscription', 'FluentCart\\App\\Models\\Subscription');
+}
+
+// Mock SubscriptionMeta model
+if (!class_exists('FluentCart\\App\\Models\\SubscriptionMeta')) {
+    class FluentCart_SubscriptionMeta {
+        public static $mockResult = null;
+        public $id, $subscription_id, $meta_key, $meta_value;
+        public static function query() { return new FluentCart_SubscriptionMetaQueryBuilder(); }
+    }
+    class FluentCart_SubscriptionMetaQueryBuilder {
+        private array $wheres = [];
+        public function where($col, $val) { $this->wheres[$col] = $val; return $this; }
+        public function first() {
+            if (FluentCart_SubscriptionMeta::$mockResult !== null) {
+                return FluentCart_SubscriptionMeta::$mockResult;
+            }
+            $metaKey = $this->wheres['meta_key'] ?? null;
+            $metaValue = $this->wheres['meta_value'] ?? null;
+            if ($metaKey !== null && $metaValue !== null) {
+                foreach (FluentCart_Subscription::$mockResults as $sub) {
+                    if ($sub instanceof \FluentCart\App\Models\Subscription && $sub->getMeta($metaKey) === $metaValue) {
+                        $meta = new FluentCart_SubscriptionMeta();
+                        $meta->subscription_id = $sub->id;
+                        $meta->meta_key = $metaKey;
+                        $meta->meta_value = $metaValue;
+                        return $meta;
+                    }
+                }
+            }
+            return null;
+        }
+    }
+    class_alias('FluentCart_SubscriptionMeta', 'FluentCart\\App\\Models\\SubscriptionMeta');
 }
 
 // Mock SubscriptionService

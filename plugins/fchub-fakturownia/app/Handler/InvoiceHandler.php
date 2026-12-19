@@ -23,54 +23,237 @@ class InvoiceHandler
      */
     public function createInvoice(Order $order, string $note = ''): array
     {
-        // Prevent duplicate invoices
-        $existingId = $order->getMeta('_fakturownia_invoice_id');
-        if ($existingId) {
+        // Fast-path check before acquiring advisory lock
+        if ($order->getMeta('_fakturownia_invoice_id')) {
             return ['error' => __('Invoice already exists for this order.', 'fchub-fakturownia')];
         }
 
-        $invoiceData = $this->mapOrderToInvoice($order);
-
-        if ($note) {
-            $invoiceData['description'] = mb_substr($note, 0, 3500);
+        $lockName = $this->acquireOrderLock((int) $order->id);
+        if ($lockName === false) {
+            return ['error' => __('Invoice creation is already in progress for this order.', 'fchub-fakturownia')];
         }
 
-        // Proformas are not eligible for KSeF (gov_status: 'not_applicable')
-        $useKsef = FakturowniaSettings::isKsefAutoSend()
-            && ($invoiceData['kind'] ?? '') !== 'proforma';
+        try {
+            // Re-check meta after lock acquisition to close concurrent webhook/job races.
+            if ($order->getMeta('_fakturownia_invoice_id')) {
+                return ['error' => __('Invoice already exists for this order.', 'fchub-fakturownia')];
+            }
 
-        if ($useKsef) {
-            $result = $this->api->createInvoiceWithKSeF($invoiceData);
-        } else {
-            $result = $this->api->createInvoice($invoiceData);
-        }
+            $invoiceData = $this->mapOrderToInvoice($order);
 
-        if (isset($result['error'])) {
+            if ($note) {
+                $invoiceData['description'] = mb_substr($note, 0, 3500);
+            }
+
+            // Proformas are not eligible for KSeF (gov_status: 'not_applicable')
+            $useKsef = FakturowniaSettings::isKsefAutoSend()
+                && ($invoiceData['kind'] ?? '') !== 'proforma';
+
+            if ($useKsef) {
+                $result = $this->api->createInvoiceWithKSeF($invoiceData);
+            } else {
+                $result = $this->api->createInvoice($invoiceData);
+            }
+
+            if (isset($result['error'])) {
+                $order->addLog(
+                    __('Fakturownia: Invoice creation failed', 'fchub-fakturownia'),
+                    $result['error'],
+                    'error',
+                    'Fakturownia'
+                );
+                return $result;
+            }
+
+            // Store invoice data in order meta
+            $this->storeInvoiceMeta($order, $result);
+
             $order->addLog(
-                __('Fakturownia: Invoice creation failed', 'fchub-fakturownia'),
-                $result['error'],
+                __('Fakturownia: Invoice created', 'fchub-fakturownia'),
+                sprintf(
+                    /* translators: 1: invoice number, 2: Fakturownia invoice ID. */
+                    __('Invoice %1$s created in Fakturownia (ID: %2$d)', 'fchub-fakturownia'),
+                    Arr::get($result, 'number', ''),
+                    Arr::get($result, 'id', 0)
+                ),
+                'info',
+                'Fakturownia'
+            );
+
+            return $result;
+        } finally {
+            $this->releaseOrderLock($lockName);
+        }
+    }
+
+    /**
+     * Poll KSeF submission status for an invoice or correction invoice with retry resilience.
+     */
+    public static function pollKsefStatus(int $orderId, int $fakturowniaInvoiceId): void
+    {
+        $order = Order::find($orderId);
+        if (!$order) {
+            return;
+        }
+
+        $settings = FakturowniaSettings::getSettings();
+        if (empty($settings['domain']) || empty($settings['api_token'])) {
+            return;
+        }
+
+        $isCorrection = ($fakturowniaInvoiceId == $order->getMeta('_fakturownia_correction_id'));
+        $metaPrefix = $isCorrection ? '_fakturownia_correction_ksef' : '_fakturownia_ksef';
+        $retryKey = $metaPrefix . '_retry_count';
+        $invoiceType = $isCorrection ? __('correction', 'fchub-fakturownia') : __('invoice', 'fchub-fakturownia');
+
+        $api = new FakturowniaAPI($settings['domain'], $settings['api_token']);
+        $invoice = $api->getInvoice($fakturowniaInvoiceId);
+
+        if (isset($invoice['error'])) {
+            self::scheduleKsefRetry(
+                $order,
+                $orderId,
+                $fakturowniaInvoiceId,
+                $retryKey,
+                sprintf(
+                    /* translators: 1: invoice type, 2: error message. */
+                    __('Transient error checking KSeF status for %1$s: %2$s', 'fchub-fakturownia'),
+                    $invoiceType,
+                    (string) $invoice['error']
+                )
+            );
+            return;
+        }
+
+        $govStatus = $invoice['gov_status'] ?? null;
+
+        // Normalize demo/sandbox status prefixes (demo_ok -> ok, demo_processing -> processing, etc.)
+        if (is_string($govStatus) && str_starts_with($govStatus, 'demo_')) {
+            $govStatus = substr($govStatus, 5);
+        }
+
+        if ($govStatus) {
+            $order->updateMeta($metaPrefix . '_status', $govStatus);
+        }
+
+        $govId = $invoice['gov_id'] ?? null;
+        if ($govId) {
+            $order->updateMeta($metaPrefix . '_id', $govId);
+        }
+
+        $govLink = $invoice['gov_verification_link'] ?? null;
+        if ($govLink) {
+            $order->updateMeta($metaPrefix . '_link', $govLink);
+        }
+
+        // Retry when status is empty (not populated yet), still processing, or KSeF had a transient server error.
+        if (empty($govStatus) || $govStatus === 'processing' || $govStatus === 'server_error') {
+            self::scheduleKsefRetry($order, $orderId, $fakturowniaInvoiceId, $retryKey);
+            return;
+        }
+
+        if ($govStatus === 'ok' && $govId) {
+            $order->deleteMeta($retryKey);
+            $order->addLog(
+                __('Fakturownia: KSeF submission successful', 'fchub-fakturownia'),
+                sprintf(
+                    /* translators: 1: invoice type, 2: KSeF number. */
+                    __('KSeF number (%1$s): %2$s', 'fchub-fakturownia'),
+                    $invoiceType,
+                    $govId
+                ),
+                'info',
+                'Fakturownia'
+            );
+        } elseif ($govStatus === 'send_error') {
+            $order->deleteMeta($retryKey);
+            $errors = $invoice['gov_error_messages'] ?? [];
+            $errorText = is_array($errors) ? implode('; ', $errors) : (string) $errors;
+            $order->addLog(
+                /* translators: %s: invoice type. */
+                sprintf(__('Fakturownia: KSeF %s submission failed', 'fchub-fakturownia'), $invoiceType),
+                $errorText,
                 'error',
                 'Fakturownia'
             );
-            return $result;
+        }
+    }
+
+    private static function scheduleKsefRetry(
+        Order $order,
+        int $orderId,
+        int $fakturowniaInvoiceId,
+        string $retryKey,
+        string $reason = ''
+    ): void {
+        $retryCount = (int) $order->getMeta($retryKey, 0);
+        if ($retryCount >= 30) {
+            $order->addLog(
+                __('Fakturownia: KSeF status check timed out', 'fchub-fakturownia'),
+                $reason !== ''
+                    ? $reason . ' ' . __('Gave up after 30 attempts (~1 hour). Check Fakturownia manually.', 'fchub-fakturownia')
+                    : __('Gave up after 30 attempts (~1 hour). Check Fakturownia manually.', 'fchub-fakturownia'),
+                'warning',
+                'Fakturownia'
+            );
+            return;
         }
 
-        // Store invoice data in order meta
-        $this->storeInvoiceMeta($order, $result);
+        if ($reason !== '' && $retryCount === 0) {
+            $order->addLog(
+                __('Fakturownia: KSeF status check retrying', 'fchub-fakturownia'),
+                $reason,
+                'warning',
+                'Fakturownia'
+            );
+        }
 
-        $order->addLog(
-            __('Fakturownia: Invoice created', 'fchub-fakturownia'),
-            sprintf(
-                /* translators: 1: invoice number, 2: Fakturownia invoice ID. */
-                __('Invoice %1$s created in Fakturownia (ID: %2$d)', 'fchub-fakturownia'),
-                Arr::get($result, 'number', ''),
-                Arr::get($result, 'id', 0)
-            ),
-            'info',
-            'Fakturownia'
+        $order->updateMeta($retryKey, $retryCount + 1);
+        wp_schedule_single_event(
+            time() + 120,
+            'fchub_fakturownia_check_ksef_status',
+            [$orderId, $fakturowniaInvoiceId]
         );
+    }
 
-        return $result;
+    /**
+     * Acquire a per-order MySQL advisory lock to prevent concurrent duplicate invoices.
+     *
+     * @return string|null|false Lock name on success, null when $wpdb is unavailable, false on contention.
+     */
+    private function acquireOrderLock(int $orderId)
+    {
+        global $wpdb;
+
+        if ($orderId <= 0 || !is_object($wpdb) || !method_exists($wpdb, 'prepare') || !method_exists($wpdb, 'get_var')) {
+            return null;
+        }
+
+        $lockName = 'fchub_fkt_inv_' . $orderId;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Advisory lock coordination.
+        $acquired = $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lockName, 5));
+
+        if ($acquired === null || (int) $acquired !== 1) {
+            return false;
+        }
+
+        return $lockName;
+    }
+
+    private function releaseOrderLock(?string $lockName): void
+    {
+        if ($lockName === null || $lockName === '') {
+            return;
+        }
+
+        global $wpdb;
+
+        if (!is_object($wpdb) || !method_exists($wpdb, 'prepare') || !method_exists($wpdb, 'get_var')) {
+            return;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Advisory lock coordination.
+        $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lockName));
     }
 
     /**
@@ -315,10 +498,10 @@ class InvoiceHandler
      */
     private function detectTaxNoKind(string $nip, string $country): string
     {
-        $cleaned = strtoupper(trim($nip));
+        $cleaned = strtoupper((string) preg_replace('/[\s\-]+/', '', trim($nip)));
 
-        // Check for EU VAT prefix (2-letter country code followed by digits/letters)
-        if (preg_match('/^([A-Z]{2})\d/', $cleaned, $m)) {
+        // Check for EU VAT prefix (2-letter country code followed by alphanumeric/Irish VAT char)
+        if (preg_match('/^([A-Z]{2})[A-Z0-9+*]/', $cleaned, $m)) {
             $prefix = $m[1];
             if ($prefix !== 'PL') {
                 $euCountries = ['AT','BE','BG','CY','CZ','DE','DK','EE','EL','ES','FI','FR',

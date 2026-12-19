@@ -299,21 +299,31 @@ class Przelewy24Handler
 
     private function buildPsuData(): array
     {
-        $ip = isset($_SERVER['REMOTE_ADDR'])
-            ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR']))
+        $remoteAddr = isset($_SERVER['REMOTE_ADDR'])
+            ? trim(sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])))
             : '';
 
-        // Use X-Forwarded-For only when REMOTE_ADDR is a known proxy/private IP
-        $forwarded = isset($_SERVER['HTTP_X_FORWARDED_FOR'])
-            ? sanitize_text_field(wp_unslash($_SERVER['HTTP_X_FORWARDED_FOR']))
-            : '';
-        if (!empty($forwarded)) {
-            // Take the rightmost IP (last proxy-appended entry, not client-controlled)
-            $parts = array_map('trim', explode(',', $forwarded));
-            $ip = end($parts);
+        $ip = filter_var($remoteAddr, FILTER_VALIDATE_IP) !== false ? $remoteAddr : '';
+
+        // Use X-Forwarded-For only when REMOTE_ADDR is a private or reserved proxy IP.
+        $isProxyRemote = $ip !== ''
+            && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+
+        if ($isProxyRemote && isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+            $forwarded = sanitize_text_field(wp_unslash($_SERVER['HTTP_X_FORWARDED_FOR']));
+            if ($forwarded !== '') {
+                // Take the rightmost valid IP (last proxy-appended entry, not client-controlled).
+                $parts = array_reverse(array_map('trim', explode(',', $forwarded)));
+                foreach ($parts as $candidate) {
+                    if (filter_var($candidate, FILTER_VALIDATE_IP) !== false) {
+                        $ip = $candidate;
+                        break;
+                    }
+                }
+            }
         }
 
-        if (empty($ip)) {
+        if ($ip === '') {
             return [];
         }
 

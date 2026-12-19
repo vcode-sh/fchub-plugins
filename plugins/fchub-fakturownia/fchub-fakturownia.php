@@ -34,7 +34,7 @@ if (file_exists(__DIR__ . '/lib/GitHubUpdater.php')) {
 }
 
 register_deactivation_hook(__FILE__, function () {
-    wp_clear_scheduled_hook('fchub_fakturownia_check_ksef_status');
+    wp_unschedule_hook('fchub_fakturownia_check_ksef_status');
 });
 
 // Autoloader
@@ -95,100 +95,7 @@ add_action('fchub_fakturownia_check_ksef_status', function ($orderId, $fakturown
         return;
     }
 
-    $order = \FluentCart\App\Models\Order::find($orderId);
-    if (!$order) {
-        return;
-    }
-
-    $settings = FChubFakturownia\Integration\FakturowniaSettings::getSettings();
-
-    if (empty($settings['domain']) || empty($settings['api_token'])) {
-        return;
-    }
-
-    $api = new FChubFakturownia\API\FakturowniaAPI($settings['domain'], $settings['api_token']);
-
-    $invoice = $api->getInvoice((int) $fakturowniaInvoiceId);
-
-    if (isset($invoice['error'])) {
-        return;
-    }
-
-    // Determine if this is a correction invoice to use the right meta keys
-    $isCorrection = ($fakturowniaInvoiceId == $order->getMeta('_fakturownia_correction_id'));
-    $metaPrefix = $isCorrection ? '_fakturownia_correction_ksef' : '_fakturownia_ksef';
-
-    $govStatus = $invoice['gov_status'] ?? null;
-
-    // Normalize demo/sandbox status prefixes (demo_ok → ok, demo_processing → processing, etc.)
-    if ($govStatus && str_starts_with($govStatus, 'demo_')) {
-        $govStatus = substr($govStatus, 5);
-    }
-
-    if ($govStatus) {
-        $order->updateMeta($metaPrefix . '_status', $govStatus);
-    }
-
-    $govId = $invoice['gov_id'] ?? null;
-    if ($govId) {
-        $order->updateMeta($metaPrefix . '_id', $govId);
-    }
-
-    $govLink = $invoice['gov_verification_link'] ?? null;
-    if ($govLink) {
-        $order->updateMeta($metaPrefix . '_link', $govLink);
-    }
-
-    $retryKey = $metaPrefix . '_retry_count';
-
-    // If still processing or KSeF had a transient server error, retry with a cap
-    if ($govStatus === 'processing' || $govStatus === 'server_error') {
-        $retryCount = (int) $order->getMeta($retryKey, 0);
-        if ($retryCount >= 30) {
-            $order->addLog(
-                __('Fakturownia: KSeF status check timed out', 'fchub-fakturownia'),
-                __('Gave up after 30 attempts (~1 hour). Check Fakturownia manually.', 'fchub-fakturownia'),
-                'warning',
-                'Fakturownia'
-            );
-            return;
-        }
-        $order->updateMeta($retryKey, $retryCount + 1);
-        wp_schedule_single_event(
-            time() + 120,
-            'fchub_fakturownia_check_ksef_status',
-            [$orderId, $fakturowniaInvoiceId]
-        );
-    }
-
-    $invoiceType = $isCorrection ? __('correction', 'fchub-fakturownia') : __('invoice', 'fchub-fakturownia');
-
-    // Log KSeF result and clean up retry counter on terminal states
-    if ($govStatus === 'ok' && $govId) {
-        $order->deleteMeta($retryKey);
-        $order->addLog(
-            __('Fakturownia: KSeF submission successful', 'fchub-fakturownia'),
-            sprintf(
-                /* translators: 1: invoice type, 2: KSeF number. */
-                __('KSeF number (%1$s): %2$s', 'fchub-fakturownia'),
-                $invoiceType,
-                $govId
-            ),
-            'info',
-            'Fakturownia'
-        );
-    } elseif ($govStatus === 'send_error') {
-        $order->deleteMeta($retryKey);
-        $errors = $invoice['gov_error_messages'] ?? [];
-        $errorText = is_array($errors) ? implode('; ', $errors) : (string) $errors;
-        $order->addLog(
-            /* translators: %s: invoice type. */
-            sprintf(__('Fakturownia: KSeF %s submission failed', 'fchub-fakturownia'), $invoiceType),
-            $errorText,
-            'error',
-            'Fakturownia'
-        );
-    }
+    FChubFakturownia\Handler\InvoiceHandler::pollKsefStatus((int) $orderId, (int) $fakturowniaInvoiceId);
 }, 10, 2);
 
 /**
@@ -224,6 +131,10 @@ add_action('rest_api_init', function () {
 
             $invoiceNumber = $order->getMeta('_fakturownia_invoice_number') ?: 'invoice';
             $filename = sanitize_file_name($invoiceNumber) . '.pdf';
+
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
 
             header('Content-Type: application/pdf');
             header('Content-Disposition: inline; filename="' . $filename . '"');
@@ -288,18 +199,46 @@ add_action('fluent_cart/after_receipt', function ($data) {
         return;
     }
 
-    $invoiceId = $order->getMeta('_fakturownia_invoice_id');
+    // Batch all _fakturownia_* meta reads in a single query when OrderMeta is available.
+    $metaKeys = [
+        '_fakturownia_invoice_id',
+        '_fakturownia_invoice_number',
+        '_fakturownia_invoice_url',
+        '_fakturownia_ksef_status',
+        '_fakturownia_ksef_id',
+        '_fakturownia_ksef_link',
+        '_fakturownia_correction_id',
+        '_fakturownia_correction_number',
+        '_fakturownia_correction_ksef_status',
+        '_fakturownia_correction_ksef_id',
+    ];
+    $metaMap = [];
+    if (class_exists('\FluentCart\App\Models\OrderMeta') && !empty($order->id)) {
+        $rows = \FluentCart\App\Models\OrderMeta::query()
+            ->where('order_id', $order->id)
+            ->whereIn('meta_key', $metaKeys)
+            ->get();
+        foreach ($rows as $row) {
+            $metaMap[(string) $row->meta_key] = $row->meta_value;
+        }
+    } else {
+        foreach ($metaKeys as $key) {
+            $metaMap[$key] = $order->getMeta($key);
+        }
+    }
+
+    $invoiceId = $metaMap['_fakturownia_invoice_id'] ?? null;
     if (!$invoiceId) {
         return;
     }
 
-    $invoiceNumber = $order->getMeta('_fakturownia_invoice_number');
-    $invoiceUrl = $order->getMeta('_fakturownia_invoice_url');
-    $ksefStatus = $order->getMeta('_fakturownia_ksef_status');
-    $ksefId = $order->getMeta('_fakturownia_ksef_id');
-    $ksefLink = $order->getMeta('_fakturownia_ksef_link');
-    $correctionId = $order->getMeta('_fakturownia_correction_id');
-    $correctionNumber = $order->getMeta('_fakturownia_correction_number');
+    $invoiceNumber = $metaMap['_fakturownia_invoice_number'] ?? null;
+    $invoiceUrl = $metaMap['_fakturownia_invoice_url'] ?? null;
+    $ksefStatus = $metaMap['_fakturownia_ksef_status'] ?? null;
+    $ksefId = $metaMap['_fakturownia_ksef_id'] ?? null;
+    $ksefLink = $metaMap['_fakturownia_ksef_link'] ?? null;
+    $correctionId = $metaMap['_fakturownia_correction_id'] ?? null;
+    $correctionNumber = $metaMap['_fakturownia_correction_number'] ?? null;
 
     echo '<div class="fchub-fakturownia-info" style="margin-top: 15px; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">';
     echo '<h4 style="margin-top: 0;">' . esc_html__('Fakturownia Invoice', 'fchub-fakturownia') . '</h4>';
@@ -313,8 +252,12 @@ add_action('fluent_cart/after_receipt', function ($data) {
             echo esc_html($invoiceNumber);
         }
 
-        // PDF link via proxy (API token never exposed in HTML)
-        $pdfUrl = rest_url('fchub-fakturownia/v1/invoice-pdf/' . $order->id);
+        // PDF link via authenticated REST proxy (API token never exposed in HTML)
+        $pdfUrl = add_query_arg(
+            '_wpnonce',
+            wp_create_nonce('wp_rest'),
+            rest_url('fchub-fakturownia/v1/invoice-pdf/' . $order->id)
+        );
         echo ' | <a href="' . esc_url($pdfUrl) . '" target="_blank">' . esc_html__('PDF', 'fchub-fakturownia') . '</a>';
         echo '</p>';
     }
@@ -356,8 +299,8 @@ add_action('fluent_cart/after_receipt', function ($data) {
         echo '<p><strong>' . esc_html__('Correction:', 'fchub-fakturownia') . '</strong> ';
         echo esc_html($correctionNumber ?: '#' . $correctionId);
 
-        $corrKsefStatus = $order->getMeta('_fakturownia_correction_ksef_status');
-        $corrKsefId = $order->getMeta('_fakturownia_correction_ksef_id');
+        $corrKsefStatus = $metaMap['_fakturownia_correction_ksef_status'] ?? null;
+        $corrKsefId = $metaMap['_fakturownia_correction_ksef_id'] ?? null;
         if ($corrKsefStatus) {
             $corrLabel = $statusLabels[$corrKsefStatus] ?? $corrKsefStatus;
             $corrColor = $statusColors[$corrKsefStatus] ?? '#6c757d';

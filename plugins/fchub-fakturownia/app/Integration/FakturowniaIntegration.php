@@ -13,7 +13,7 @@ use FluentCart\Framework\Support\Arr;
 class FakturowniaIntegration extends BaseIntegrationManager
 {
     protected $runOnBackgroundForProduct = false;
-    protected $runOnBackgroundForGlobal = false;
+    protected $runOnBackgroundForGlobal = true;
 
     public function __construct()
     {

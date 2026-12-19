@@ -10,6 +10,7 @@ use FChubP24\Subscription\Przelewy24SubscriptionModule;
 use FluentCart\App\Helpers\Status;
 use FluentCart\App\Models\OrderTransaction;
 use FluentCart\App\Models\Subscription;
+use FluentCart\App\Models\SubscriptionMeta;
 use FluentCart\App\Modules\PaymentMethods\Core\AbstractPaymentGateway;
 use FluentCart\App\Modules\Subscriptions\Services\SubscriptionService;
 use FluentCart\App\Services\Payments\PaymentHelper;
@@ -105,7 +106,8 @@ class Przelewy24Gateway extends AbstractPaymentGateway
         }
 
         try {
-            $input = json_decode(file_get_contents('php://input'), true, 16, JSON_THROW_ON_ERROR);
+            $rawInput = file_get_contents('php://input', false, null, 0, 65536);
+            $input = json_decode($rawInput === false ? '' : $rawInput, true, 16, JSON_THROW_ON_ERROR);
         } catch (\JsonException $exception) {
             wp_send_json(['error' => 'Invalid notification'], 400);
         }
@@ -165,106 +167,115 @@ class Przelewy24Gateway extends AbstractPaymentGateway
         $amount = (int) $input['amount'];
         $currency = sanitize_text_field($input['currency']);
 
-        // Find transaction by session ID (which is transaction UUID)
-        $transaction = OrderTransaction::query()
-            ->where('uuid', $sessionId)
-            ->first();
-
-        // Fallback: FluentCart may regenerate transaction UUID on checkout retry.
-        // Look up by p24_session_id stored in order config.
-        if (!$transaction) {
-            $transaction = $this->findTransactionBySessionId($sessionId);
+        $lockName = $this->acquireAdvisoryLock('ipn', $sessionId);
+        if ($lockName === false) {
+            wp_send_json(['error' => 'Notification is currently being processed'], 409);
         }
 
-        if (!$transaction) {
-            // Check if this is a renewal IPN
-            $this->handleRenewalIPN($input, $sessionId, $orderId, $amount, $currency, $api);
+        try {
+            // Find transaction by session ID (which is transaction UUID)
+            $transaction = OrderTransaction::query()
+                ->where('uuid', $sessionId)
+                ->first();
 
-            fluent_cart_error_log('P24 IPN Error', 'Transaction not found: ' . $sessionId, [
-                'module_name' => 'Order',
+            // Fallback: FluentCart may regenerate transaction UUID on checkout retry.
+            // Look up by p24_session_id stored in order config.
+            if (!$transaction) {
+                $transaction = $this->findTransactionBySessionId($sessionId);
+            }
+
+            if (!$transaction) {
+                // Check if this is a renewal IPN (already holding the per-session lock).
+                $this->handleRenewalIPN($input, $sessionId, $orderId, $amount, $currency, $api, $lockName);
+
+                fluent_cart_error_log('P24 IPN Error', 'Transaction not found: ' . $sessionId, [
+                    'module_name' => 'Order',
+                ]);
+                $this->sendJsonAndRelease($lockName, ['error' => 'Transaction not found'], 404);
+            }
+
+            // Idempotency check - if already succeeded, return OK without re-processing
+            if ($transaction->status === Status::TRANSACTION_SUCCEEDED) {
+                $this->sendJsonAndRelease($lockName, ['status' => 'OK'], 200);
+            }
+
+            // Verify amount matches what was originally registered
+            $expectedAmount = (int) $transaction->total;
+            if ($amount !== $expectedAmount) {
+                fluent_cart_error_log('P24 IPN Error', sprintf(
+                    'Amount mismatch: expected %d, received %d for session %s',
+                    $expectedAmount,
+                    $amount,
+                    $sessionId
+                ), [
+                    'module_id'   => $transaction->order_id,
+                    'module_name' => 'Order',
+                ]);
+                $this->sendJsonAndRelease($lockName, ['error' => 'Amount mismatch'], 400);
+            }
+
+            if ((int) $input['originAmount'] !== $expectedAmount) {
+                fluent_cart_error_log('P24 IPN Error', 'Origin amount did not match the registered transaction.', [
+                    'module_id' => $transaction->order_id,
+                    'module_name' => 'Order',
+                ]);
+                $this->sendJsonAndRelease($lockName, ['error' => 'Origin amount mismatch'], 400);
+            }
+
+            // Verify currency matches what was originally registered
+            $expectedCurrency = strtoupper($transaction->currency ?: 'PLN');
+            if ($currency !== $expectedCurrency) {
+                fluent_cart_error_log('P24 IPN Error', sprintf(
+                    'Currency mismatch: expected %s, received %s for session %s',
+                    $expectedCurrency,
+                    $currency,
+                    $sessionId
+                ), [
+                    'module_id'   => $transaction->order_id,
+                    'module_name' => 'Order',
+                ]);
+                $this->sendJsonAndRelease($lockName, ['error' => 'Currency mismatch'], 400);
+            }
+
+            // Verify the transaction with P24
+            $verifyResponse = $api->verifyTransaction([
+                'sessionId' => $sessionId,
+                'orderId'   => $orderId,
+                'amount'    => $amount,
+                'currency'  => $currency,
             ]);
-            wp_send_json(['error' => 'Transaction not found'], 404);
+
+            if (isset($verifyResponse['error']) || ($verifyResponse['data']['status'] ?? '') !== 'success') {
+                fluent_cart_error_log('P24 Verification Error', 'Przelewy24 transaction verification failed.', [
+                    'module_id'   => $transaction->order_id,
+                    'module_name' => 'Order',
+                ]);
+                $this->sendJsonAndRelease($lockName, ['error' => 'Verification failed'], 400);
+            }
+
+            // Verification successful - update order
+            $order = $transaction->order;
+
+            if (!$order) {
+                $this->sendJsonAndRelease($lockName, ['error' => 'Order not found'], 404);
+            }
+
+            // Store P24 orderId in vendor_charge_id (used for refunds and panel links)
+            $transactionData = [
+                'status'           => Status::TRANSACTION_SUCCEEDED,
+                'vendor_charge_id' => (string) $orderId,
+                'total'            => $amount,
+            ];
+
+            $this->updateOrderDataByOrder($order, $transactionData, $transaction);
+
+            // For subscription initial payments, fetch card info and schedule first renewal
+            $this->maybeStoreCardInfoAndScheduleRenewal($transaction, $orderId);
+
+            $this->sendJsonAndRelease($lockName, ['status' => 'OK'], 200);
+        } finally {
+            $this->releaseAdvisoryLock($lockName);
         }
-
-        // Idempotency check - if already succeeded, return OK without re-processing
-        if ($transaction->status === Status::TRANSACTION_SUCCEEDED) {
-            wp_send_json(['status' => 'OK'], 200);
-        }
-
-        // Verify amount matches what was originally registered
-        $expectedAmount = (int) $transaction->total;
-        if ($amount !== $expectedAmount) {
-            fluent_cart_error_log('P24 IPN Error', sprintf(
-                'Amount mismatch: expected %d, received %d for session %s',
-                $expectedAmount,
-                $amount,
-                $sessionId
-            ), [
-                'module_id'   => $transaction->order_id,
-                'module_name' => 'Order',
-            ]);
-            wp_send_json(['error' => 'Amount mismatch'], 400);
-        }
-
-        if ((int) $input['originAmount'] !== $expectedAmount) {
-            fluent_cart_error_log('P24 IPN Error', 'Origin amount did not match the registered transaction.', [
-                'module_id' => $transaction->order_id,
-                'module_name' => 'Order',
-            ]);
-            wp_send_json(['error' => 'Origin amount mismatch'], 400);
-        }
-
-        // Verify currency matches what was originally registered
-        $expectedCurrency = strtoupper($transaction->currency ?: 'PLN');
-        if ($currency !== $expectedCurrency) {
-            fluent_cart_error_log('P24 IPN Error', sprintf(
-                'Currency mismatch: expected %s, received %s for session %s',
-                $expectedCurrency,
-                $currency,
-                $sessionId
-            ), [
-                'module_id'   => $transaction->order_id,
-                'module_name' => 'Order',
-            ]);
-            wp_send_json(['error' => 'Currency mismatch'], 400);
-        }
-
-        // Verify the transaction with P24
-        $verifyResponse = $api->verifyTransaction([
-            'sessionId' => $sessionId,
-            'orderId'   => $orderId,
-            'amount'    => $amount,
-            'currency'  => $currency,
-        ]);
-
-        if (isset($verifyResponse['error']) || ($verifyResponse['data']['status'] ?? '') !== 'success') {
-            fluent_cart_error_log('P24 Verification Error', 'Przelewy24 transaction verification failed.', [
-                'module_id'   => $transaction->order_id,
-                'module_name' => 'Order',
-            ]);
-            wp_send_json(['error' => 'Verification failed'], 400);
-        }
-
-        // Verification successful - update order
-        $order = $transaction->order;
-
-        if (!$order) {
-            wp_send_json(['error' => 'Order not found'], 404);
-        }
-
-        // Store P24 orderId in vendor_charge_id (used for refunds and panel links)
-        $transactionData = [
-            'status'           => Status::TRANSACTION_SUCCEEDED,
-            'vendor_charge_id' => (string) $orderId,
-            'total'            => $amount,
-        ];
-
-        $this->updateOrderDataByOrder($order, $transactionData, $transaction);
-
-        // For subscription initial payments, fetch card info and schedule first renewal
-        $this->maybeStoreCardInfoAndScheduleRenewal($transaction, $orderId);
-
-        wp_send_json(['status' => 'OK'], 200);
     }
 
     private function handleRefundNotification(array $input): void
@@ -305,68 +316,88 @@ class Przelewy24Gateway extends AbstractPaymentGateway
         }
 
         $sessionId = sanitize_text_field($input['sessionId']);
+        $refundsUuid = sanitize_text_field((string) $input['refundsUuid']);
         $status = (int) $input['status']; // 0 = completed, 1 = rejected
 
-        $transaction = OrderTransaction::query()
-            ->where('uuid', $sessionId)
-            ->first();
-
-        // Fallback: FluentCart may regenerate transaction UUID on checkout retry
-        if (!$transaction) {
-            $transaction = $this->findTransactionBySessionId($sessionId);
+        $lockName = $this->acquireAdvisoryLock('refund', $refundsUuid);
+        if ($lockName === false) {
+            wp_send_json(['error' => 'Refund notification is currently being processed'], 409);
         }
 
-        if (!$transaction) {
-            wp_send_json(['error' => 'Transaction not found'], 404);
-        }
+        try {
+            $transaction = OrderTransaction::query()
+                ->where('uuid', $sessionId)
+                ->first();
 
-        if ($status === 0) {
-            if ((string) $input['orderId'] !== (string) $transaction->vendor_charge_id) {
-                wp_send_json(['error' => 'Order mismatch'], 400);
+            // Fallback: FluentCart may regenerate transaction UUID on checkout retry
+            if (!$transaction) {
+                $transaction = $this->findTransactionBySessionId($sessionId);
             }
 
-            $refundAmount = (int) $input['amount'];
-            if ($refundAmount <= 0 || $refundAmount > (int) $transaction->total) {
-                wp_send_json(['error' => 'Refund amount mismatch'], 400);
+            if (!$transaction) {
+                $this->sendJsonAndRelease($lockName, ['error' => 'Transaction not found'], 404);
             }
 
-            if (strtoupper((string) $input['currency']) !== strtoupper($transaction->currency ?: 'PLN')) {
-                wp_send_json(['error' => 'Currency mismatch'], 400);
+            if ($status === 0) {
+                if ((string) $input['orderId'] !== (string) $transaction->vendor_charge_id) {
+                    $this->sendJsonAndRelease($lockName, ['error' => 'Order mismatch'], 400);
+                }
+
+                $refundAmount = (int) $input['amount'];
+                if ($refundAmount <= 0 || $refundAmount > (int) $transaction->total) {
+                    $this->sendJsonAndRelease($lockName, ['error' => 'Refund amount mismatch'], 400);
+                }
+
+                if (strtoupper((string) $input['currency']) !== strtoupper($transaction->currency ?: 'PLN')) {
+                    $this->sendJsonAndRelease($lockName, ['error' => 'Currency mismatch'], 400);
+                }
+
+                $idempotencyKey = 'fchub_p24_refund_' . md5($refundsUuid);
+                if (get_transient($idempotencyKey)) {
+                    $this->sendJsonAndRelease($lockName, ['status' => 'OK'], 200);
+                }
+
+                // Durable DB deduplication in addition to the transient check.
+                $existingRefund = OrderTransaction::query()
+                    ->where('vendor_charge_id', $refundsUuid)
+                    ->where('transaction_type', 'refund')
+                    ->first();
+                if ($existingRefund) {
+                    set_transient($idempotencyKey, true, 7 * 86400);
+                    $this->sendJsonAndRelease($lockName, ['status' => 'OK'], 200);
+                }
+
+                // Refund completed — record using FluentCart's Refund service
+                Refund::createOrRecordRefund([
+                    'vendor_charge_id' => $refundsUuid,
+                    'payment_method'   => 'przelewy24',
+                    'total'            => $refundAmount,
+                ], $transaction);
+                set_transient($idempotencyKey, true, 7 * 86400);
             }
 
-            $idempotencyKey = 'fchub_p24_refund_' . md5((string) $input['refundsUuid']);
-            if (get_transient($idempotencyKey)) {
-                wp_send_json(['status' => 'OK'], 200);
+            if ($status === 1) {
+                // Refund was rejected by P24
+                fluent_cart_error_log('P24 Refund Rejected', 'Przelewy24 rejected the refund notification.', [
+                    'module_id'   => $transaction->order_id,
+                    'module_name' => 'Order',
+                ]);
             }
 
-            // Refund completed — record using FluentCart's Refund service
-            Refund::createOrRecordRefund([
-                'vendor_charge_id' => sanitize_text_field($input['refundsUuid']),
-                'payment_method'   => 'przelewy24',
-                'total'            => $refundAmount,
-            ], $transaction);
-            set_transient($idempotencyKey, true, 7 * 86400);
-        }
-
-        if ($status === 1) {
-            // Refund was rejected by P24
-            fluent_cart_error_log('P24 Refund Rejected', 'Przelewy24 rejected the refund notification.', [
+            // Log only the bounded outcome, never the signed provider payload.
+            fluent_cart_error_log('P24 Refund Notification', sprintf(
+                'Refund %s for amount %d.',
+                $status === 0 ? 'completed' : 'rejected',
+                (int) $input['amount']
+            ), [
                 'module_id'   => $transaction->order_id,
                 'module_name' => 'Order',
             ]);
+
+            $this->sendJsonAndRelease($lockName, ['status' => 'OK'], 200);
+        } finally {
+            $this->releaseAdvisoryLock($lockName);
         }
-
-        // Log only the bounded outcome, never the signed provider payload.
-        fluent_cart_error_log('P24 Refund Notification', sprintf(
-            'Refund %s for amount %d.',
-            $status === 0 ? 'completed' : 'rejected',
-            (int) $input['amount']
-        ), [
-            'module_id'   => $transaction->order_id,
-            'module_name' => 'Order',
-        ]);
-
-        wp_send_json(['status' => 'OK'], 200);
     }
 
     /**
@@ -415,7 +446,7 @@ class Przelewy24Gateway extends AbstractPaymentGateway
 
         // vendor_charge_id contains P24's orderId (set during IPN after successful payment)
         $orderId = (int) $transaction->vendor_charge_id;
-        $sessionId = $transaction->uuid;
+        $sessionId = $this->resolveTransactionSessionId($transaction);
         $requestId = 'refund_' . $transaction->id . '_' . time();
         $refundsUuid = substr(str_replace('-', '', wp_generate_uuid4()), 0, 35);
 
@@ -625,8 +656,8 @@ class Przelewy24Gateway extends AbstractPaymentGateway
             ];
         }
 
-        // Test the API connection
-        $settings = new Przelewy24Settings();
+        // Test the API connection using the submitted payment_mode rather than StoreSettings::order_mode.
+        $settings = new Przelewy24Settings($mode === 'live' ? 'live' : 'test');
         $settings->settings = array_merge($settings->settings, $data);
 
         $api = new Przelewy24API($settings);
@@ -709,6 +740,9 @@ class Przelewy24Gateway extends AbstractPaymentGateway
 
             if (!empty($rawMethods)) {
                 set_transient($cacheKey, $rawMethods, HOUR_IN_SECONDS);
+            } else {
+                // Negative cache for 60s to prevent checkout timeout stampedes when P24 API is slow/down.
+                set_transient($cacheKey, [], 60);
             }
         }
 
@@ -788,29 +822,28 @@ class Przelewy24Gateway extends AbstractPaymentGateway
         int $orderId,
         int $amount,
         string $currency,
-        Przelewy24API $api
+        Przelewy24API $api,
+        ?string $lockName = null
     ): void {
-        // Look for a subscription with this pending renewal session
-        $subscriptions = Subscription::query()
-            ->get();
+        // Direct indexed meta lookup instead of scanning all subscriptions.
+        $meta = SubscriptionMeta::query()
+            ->where('meta_key', '_p24_pending_renewal_session')
+            ->where('meta_value', $sessionId)
+            ->first();
 
-        $targetSubscription = null;
-        foreach ($subscriptions as $sub) {
-            if (!$sub instanceof Subscription) {
-                continue;
-            }
-
-            if ($sub->getMeta('_p24_pending_renewal_session') === $sessionId) {
-                $targetSubscription = $sub;
-                break;
-            }
-        }
-
-        if (!$targetSubscription) {
+        if (!$meta || empty($meta->subscription_id)) {
             return;
         }
 
-        // Verify amount matches recurring total
+        $targetSubscription = Subscription::query()
+            ->where('id', $meta->subscription_id)
+            ->first();
+
+        if (!$targetSubscription instanceof Subscription) {
+            return;
+        }
+
+        // Verify amount and originAmount match recurring total
         $expectedAmount = (int) $targetSubscription->recurring_total;
         if ($amount !== $expectedAmount) {
             fluent_cart_error_log('P24 Renewal IPN Error', sprintf(
@@ -822,7 +855,15 @@ class Przelewy24Gateway extends AbstractPaymentGateway
                 'module_id'   => $targetSubscription->id,
                 'module_name' => 'Subscription',
             ]);
-            wp_send_json(['error' => 'Amount mismatch'], 400);
+            $this->sendJsonAndRelease($lockName, ['error' => 'Amount mismatch'], 400);
+        }
+
+        if ((int) $input['originAmount'] !== $expectedAmount) {
+            fluent_cart_error_log('P24 Renewal IPN Error', 'Origin amount did not match the subscription.', [
+                'module_id'   => $targetSubscription->id,
+                'module_name' => 'Subscription',
+            ]);
+            $this->sendJsonAndRelease($lockName, ['error' => 'Origin amount mismatch'], 400);
         }
 
         $expectedCurrency = strtoupper($targetSubscription->currency ?: 'PLN');
@@ -831,7 +872,20 @@ class Przelewy24Gateway extends AbstractPaymentGateway
                 'module_id' => $targetSubscription->id,
                 'module_name' => 'Subscription',
             ]);
-            wp_send_json(['error' => 'Currency mismatch'], 400);
+            $this->sendJsonAndRelease($lockName, ['error' => 'Currency mismatch'], 400);
+        }
+
+        // Durable idempotency check: if this P24 orderId was already recorded as a charge, return OK.
+        $existingCharge = OrderTransaction::query()
+            ->where('vendor_charge_id', (string) $orderId)
+            ->where('payment_method', 'przelewy24')
+            ->where('transaction_type', Status::TRANSACTION_TYPE_CHARGE)
+            ->where('subscription_id', $targetSubscription->id)
+            ->first();
+        if ($existingCharge && ($existingCharge->status ?? '') === Status::TRANSACTION_SUCCEEDED) {
+            $targetSubscription->updateMeta('_p24_pending_renewal_session', '');
+            Przelewy24RenewalHandler::unscheduleReconciliationWatchdog((int) $targetSubscription->id, $sessionId);
+            $this->sendJsonAndRelease($lockName, ['status' => 'OK'], 200);
         }
 
         // Verify the transaction with P24
@@ -847,20 +901,18 @@ class Przelewy24Gateway extends AbstractPaymentGateway
                 'module_id'   => $targetSubscription->id,
                 'module_name' => 'Subscription',
             ]);
-            wp_send_json(['error' => 'Verification failed'], 400);
+            $this->sendJsonAndRelease($lockName, ['error' => 'Verification failed'], 400);
         }
 
-        // Clear the pending session marker
-        $targetSubscription->updateMeta('_p24_pending_renewal_session', '');
-
-        // Record the renewal payment via FluentCart's service
+        // Record the renewal payment via FluentCart's service BEFORE clearing pending session
+        // so transient recording failures preserve the session for P24 IPN retries.
         $transactionData = [
             'subscription_id'  => $targetSubscription->id,
             'vendor_charge_id' => (string) $orderId,
             'total'            => $amount,
             'status'           => Status::TRANSACTION_SUCCEEDED,
             'meta'             => [
-                'p24_order_id'  => $orderId,
+                'p24_order_id'   => $orderId,
                 'p24_session_id' => $sessionId,
             ],
         ];
@@ -872,8 +924,12 @@ class Przelewy24Gateway extends AbstractPaymentGateway
                 'module_id'   => $targetSubscription->id,
                 'module_name' => 'Subscription',
             ]);
-            wp_send_json(['error' => 'Failed to record renewal'], 500);
+            $this->sendJsonAndRelease($lockName, ['error' => 'Failed to record renewal'], 500);
         }
+
+        // Clear the pending session marker and watchdog only after recording succeeds.
+        $targetSubscription->updateMeta('_p24_pending_renewal_session', '');
+        Przelewy24RenewalHandler::unscheduleReconciliationWatchdog((int) $targetSubscription->id, $sessionId);
 
         // Schedule next renewal
         Przelewy24RenewalHandler::scheduleNextRenewal($targetSubscription);
@@ -889,7 +945,45 @@ class Przelewy24Gateway extends AbstractPaymentGateway
             'module_name' => 'Subscription',
         ]);
 
-        wp_send_json(['status' => 'OK'], 200);
+        $this->sendJsonAndRelease($lockName, ['status' => 'OK'], 200);
+    }
+
+    /**
+     * Resolve the original P24 session ID for refunds (handles checkout retry UUID regeneration).
+     */
+    private function resolveTransactionSessionId(object $transaction): string
+    {
+        if (is_array($transaction->meta ?? null) && !empty($transaction->meta['p24_session_id'])) {
+            return (string) $transaction->meta['p24_session_id'];
+        }
+
+        $order = $transaction->order ?? null;
+        if (is_object($order) && is_array($order->config ?? null) && !empty($order->config['p24_session_id'])) {
+            return (string) $order->config['p24_session_id'];
+        }
+
+        return (string) ($transaction->uuid ?? '');
+    }
+
+    /**
+     * Acquire a per-key MySQL advisory lock.
+     *
+     * @return string|null|false Lock name on success, null when $wpdb is unavailable, false on contention.
+     */
+    private function acquireAdvisoryLock(string $scope, string $identifier)
+    {
+        return Przelewy24RenewalHandler::acquireAdvisoryLock($scope, $identifier);
+    }
+
+    private function releaseAdvisoryLock(?string $lockName): void
+    {
+        Przelewy24RenewalHandler::releaseAdvisoryLock($lockName);
+    }
+
+    private function sendJsonAndRelease(?string $lockName, array $payload, int $statusCode): void
+    {
+        $this->releaseAdvisoryLock($lockName);
+        wp_send_json($payload, $statusCode);
     }
 
     /**

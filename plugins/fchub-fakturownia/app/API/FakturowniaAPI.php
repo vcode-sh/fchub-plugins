@@ -76,7 +76,7 @@ class FakturowniaAPI
         $url = $this->getBaseUrl() . '/invoices/' . $id . '.pdf?api_token=' . rawurlencode($this->apiToken);
 
         $response = wp_remote_get($url, [
-            'timeout'             => 30,
+            'timeout'             => 15,
             'redirection'         => 0,
             'sslverify'           => true,
             'limit_response_size' => self::PDF_RESPONSE_LIMIT,
@@ -209,7 +209,7 @@ class FakturowniaAPI
         $url = $this->getBaseUrl() . $endpoint;
 
         $args = [
-            'timeout'             => 30,
+            'timeout'             => 15,
             'redirection'         => 0,
             'sslverify'           => true,
             'limit_response_size' => self::JSON_RESPONSE_LIMIT,

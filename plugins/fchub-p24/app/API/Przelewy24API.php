@@ -99,7 +99,7 @@ class Przelewy24API
         $params['currency'] = $currency;
         $endpoint .= '?' . http_build_query($params);
 
-        return $this->request('GET', $endpoint);
+        return $this->request('GET', $endpoint, [], 6);
     }
 
     /**
@@ -197,9 +197,10 @@ class Przelewy24API
      * @param string $method HTTP method
      * @param string $endpoint API endpoint
      * @param array $body Request body
+     * @param int $timeout Request timeout in seconds
      * @return array Response data or error
      */
-    private function request(string $method, string $endpoint, array $body = []): array
+    private function request(string $method, string $endpoint, array $body = [], int $timeout = 30): array
     {
         if (!$this->settings->hasCompleteCredentials()) {
             return [
@@ -226,7 +227,7 @@ class Przelewy24API
                 // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- HTTP Basic authentication requires Base64.
                 'Authorization' => 'Basic ' . base64_encode($shopId . ':' . $apiKey),
             ],
-            'timeout' => 30,
+            'timeout' => max(1, $timeout),
             'redirection' => 0,
             'sslverify' => true,
             'limit_response_size' => 2 * 1024 * 1024,

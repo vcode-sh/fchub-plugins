@@ -34,10 +34,11 @@ if (file_exists(__DIR__ . '/lib/GitHubUpdater.php')) {
 }
 
 // Ensure urlStatus points to the active FluentCart IPN route.
-add_filter('fluent_cart_ipn_url_przelewy24', function () {
-    return [
-        'listener_url' => site_url('?fluent-cart=fct_payment_listener_ipn&method=przelewy24'),
-    ];
+add_filter('fluent_cart/ipn_url_przelewy24', function ($data = []) {
+    $result = is_array($data) ? $data : [];
+    $result['listener_url'] = site_url('?fluent-cart=fct_payment_listener_ipn&method=przelewy24');
+
+    return $result;
 });
 
 add_action('fluent_cart/register_payment_methods', function ($data) {
@@ -101,11 +102,29 @@ add_action('template_redirect', function () {
                 ->first();
 
             if ($currentTransaction) {
-                $redirectUrl = add_query_arg(
-                    'trx_hash',
-                    rawurlencode($currentTransaction->uuid),
-                    home_url('/')
-                );
+                $redirectUrl = '';
+                if (class_exists('\FluentCart\App\Services\Payments\PaymentHelper')) {
+                    $redirectUrl = (string) (new \FluentCart\App\Services\Payments\PaymentHelper('przelewy24'))
+                        ->successUrl($currentTransaction);
+                }
+
+                if ($redirectUrl === '') {
+                    $receiptPageId = (new \FluentCart\Api\StoreSettings())->getReceiptPageId();
+                    $baseUrl = $receiptPageId ? get_permalink($receiptPageId) : '';
+                    if (!$baseUrl) {
+                        $baseUrl = home_url('/');
+                    }
+
+                    $redirectUrl = add_query_arg(
+                        [
+                            'method'       => 'przelewy24',
+                            'trx_hash'     => rawurlencode($currentTransaction->uuid),
+                            'fct_redirect' => 'yes',
+                        ],
+                        (string) $baseUrl
+                    );
+                }
+
                 wp_safe_redirect($redirectUrl);
                 exit;
             }
@@ -126,6 +145,19 @@ add_action('fchub_p24_process_renewal', function ($subscriptionId) {
     FChubP24\Subscription\Przelewy24RenewalHandler::processRenewal((int) $subscriptionId);
 });
 
+// Action Scheduler watchdog hook for reconciling async card renewals that never got an IPN
+add_action('fchub_p24_reconcile_renewal', function ($subscriptionId, $sessionId = '') {
+    if (!defined('FLUENTCART_VERSION')) {
+        return;
+    }
+
+    require_once FCHUB_P24_PATH . 'app/Gateway/Przelewy24Settings.php';
+    require_once FCHUB_P24_PATH . 'app/API/Przelewy24API.php';
+    require_once FCHUB_P24_PATH . 'app/Subscription/Przelewy24RenewalHandler.php';
+
+    FChubP24\Subscription\Przelewy24RenewalHandler::reconcilePendingRenewal((int) $subscriptionId, (string) $sessionId);
+}, 10, 2);
+
 register_activation_hook(__FILE__, function () {
     if (!defined('FLUENTCART_VERSION')) {
         set_transient('fchub_p24_activation_notice', true, 30);
@@ -135,6 +167,7 @@ register_activation_hook(__FILE__, function () {
 register_deactivation_hook(__FILE__, function () {
     if (function_exists('as_unschedule_all_actions')) {
         as_unschedule_all_actions('fchub_p24_process_renewal', [], 'fchub-p24');
+        as_unschedule_all_actions('fchub_p24_reconcile_renewal', [], 'fchub-p24');
     }
 
     delete_transient('fchub_p24_methods_pl_test');

@@ -11,6 +11,15 @@ class Przelewy24Settings extends BaseGatewaySettings
 {
     public $settings;
     public $methodHandler = 'fluent_cart_payment_settings_przelewy24';
+    private ?string $modeOverride = null;
+
+    public function __construct(?string $modeOverride = null)
+    {
+        parent::__construct();
+        if ($modeOverride === 'test' || $modeOverride === 'live') {
+            $this->modeOverride = $modeOverride;
+        }
+    }
 
     public static function getDefaults(): array
     {
@@ -44,6 +53,10 @@ class Przelewy24Settings extends BaseGatewaySettings
 
     public function getMode()
     {
+        if ($this->modeOverride !== null) {
+            return $this->modeOverride;
+        }
+
         return (new StoreSettings())->get('order_mode');
     }
 
