@@ -17,6 +17,10 @@ final class ProductRedirectResolver implements ConflictResolverContract
     /** @param list<int> $productIds */
     public function resolve(array $productIds): ?string
     {
+        if (count($productIds) > 1 && function_exists('update_meta_cache')) {
+            update_meta_cache('post', $productIds);
+        }
+
         foreach ($productIds as $productId) {
             $settings = $this->store->find($productId);
             if (! $settings->enabled || ! $settings->hasValidTarget()) {
@@ -25,7 +29,7 @@ final class ProductRedirectResolver implements ConflictResolverContract
 
             $url = match ($settings->type) {
                 RedirectType::Page, RedirectType::Post, RedirectType::Cpt
-                    => $settings->targetId !== null ? get_permalink($settings->targetId) ?: null : null,
+                    => $this->resolvePostUrl($settings->targetId),
                 RedirectType::Url => $settings->url,
             };
 
@@ -34,5 +38,14 @@ final class ProductRedirectResolver implements ConflictResolverContract
             }
         }
         return null;
+    }
+
+    private function resolvePostUrl(?int $targetId): ?string
+    {
+        if ($targetId === null || get_post_status($targetId) !== 'publish') {
+            return null;
+        }
+
+        return get_permalink($targetId) ?: null;
     }
 }

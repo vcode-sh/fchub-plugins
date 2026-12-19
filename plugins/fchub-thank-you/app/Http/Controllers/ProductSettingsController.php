@@ -17,18 +17,8 @@ final class ProductSettingsController
     public function show(\WP_REST_Request $request): \WP_REST_Response
     {
         $settings = $this->store->find((int) $request->get_param('id'));
-        $data     = $settings->toArray();
 
-        // Enrich with resolved label and permalink for the UI
-        if ($settings->targetId !== null) {
-            $data['target_label']     = get_the_title($settings->targetId) ?: '';
-            $data['target_permalink'] = get_permalink($settings->targetId) ?: '';
-        } else {
-            $data['target_label']     = '';
-            $data['target_permalink'] = '';
-        }
-
-        return new \WP_REST_Response($data, 200);
+        return new \WP_REST_Response($this->enrichTarget($settings), 200);
     }
 
     public function save(\WP_REST_Request $request): \WP_REST_Response
@@ -51,9 +41,18 @@ final class ProductSettingsController
 
         $this->store->save($productId, $settings);
 
+        return new \WP_REST_Response($this->enrichTarget($settings), 200);
+    }
+
+    /** @return array<string, mixed> */
+    private function enrichTarget(RedirectSettings $settings): array
+    {
         $data = $settings->toArray();
 
-        if ($settings->targetId !== null) {
+        if (
+            $settings->targetId !== null
+            && (get_post_status($settings->targetId) === 'publish' || current_user_can('read_post', $settings->targetId))
+        ) {
             $data['target_label']     = get_the_title($settings->targetId) ?: '';
             $data['target_permalink'] = get_permalink($settings->targetId) ?: '';
         } else {
@@ -61,6 +60,6 @@ final class ProductSettingsController
             $data['target_permalink'] = '';
         }
 
-        return new \WP_REST_Response($data, 200);
+        return $data;
     }
 }

@@ -11,8 +11,10 @@ use FluentCart\App\Services\Renderer\CheckoutFieldsSchema;
 defined('ABSPATH') || exit;
 
 /** Converts public Core form metadata into portal-owned values. */
-final readonly class PortalForms
+final class PortalForms
 {
+    /** @var ?list<array{value:string,name:string}> */
+    private ?array $countries = null;
     /** @return array{restRoot:string,countryInfoUrl:string} */
     public function browserConfig(): array
     {
@@ -67,8 +69,10 @@ final readonly class PortalForms
                 }
             }
         }
+        $this->countries ??= $this->options($localization->countriesOptions());
+
         return new AddressFormOptions(
-            $this->options($localization->countriesOptions()),
+            $this->countries,
             $country === '' ? [] : $this->options($localization->statesOptions($country)),
             $labels,
             $required,

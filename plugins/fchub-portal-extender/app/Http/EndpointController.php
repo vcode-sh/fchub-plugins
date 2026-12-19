@@ -182,11 +182,14 @@ class EndpointController
         $search = sanitize_text_field($request->get_param('search') ?? '');
 
         $args = [
-            'post_type'      => 'page',
-            'post_status'    => 'publish',
-            'posts_per_page' => 20,
-            'orderby'        => 'title',
-            'order'          => 'ASC',
+            'post_type'              => 'page',
+            'post_status'            => 'publish',
+            'posts_per_page'         => 20,
+            'orderby'                => 'title',
+            'order'                  => 'ASC',
+            'no_found_rows'          => true,
+            'update_post_meta_cache' => false,
+            'update_post_term_cache' => false,
         ];
 
         if (!empty($search)) {
@@ -239,11 +242,14 @@ class EndpointController
         }
 
         $args = [
-            'post_type'      => $postType,
-            'post_status'    => 'publish',
-            'posts_per_page' => 20,
-            'orderby'        => 'title',
-            'order'          => 'ASC',
+            'post_type'              => $postType,
+            'post_status'            => 'publish',
+            'posts_per_page'         => 20,
+            'orderby'                => 'title',
+            'order'                  => 'ASC',
+            'no_found_rows'          => true,
+            'update_post_meta_cache' => false,
+            'update_post_term_cache' => false,
         ];
 
         if (!empty($search)) {

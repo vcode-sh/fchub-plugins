@@ -14,7 +14,7 @@ final class PortalModulesTest extends TestCase
 {
     protected function tearDown(): void
     {
-        foreach (['actions', 'filters', 'scripts', 'blocks', 'capabilities', 'global_styles', 'wrapper_attributes'] as $key) {
+        foreach (['actions', 'filters', 'scripts', 'blocks', 'capabilities', 'global_styles', 'wrapper_attributes', 'screen', 'transients'] as $key) {
             unset($GLOBALS['fchub_cp_test_' . $key]);
         }
     }
@@ -88,10 +88,33 @@ final class PortalModulesTest extends TestCase
         $module->compatibilityNotice();
         self::assertSame('', ob_get_clean());
         $GLOBALS['fchub_cp_test_capabilities']['manage_options'] = true;
+        $GLOBALS['fchub_cp_test_screen'] = (object) ['id' => 'edit-post'];
+        ob_start();
+        $module->compatibilityNotice();
+        self::assertSame('', ob_get_clean());
+        self::assertArrayNotHasKey('fchub_cp_test_transients', $GLOBALS);
+
+        $GLOBALS['fchub_cp_test_screen'] = (object) ['id' => 'plugins'];
         ob_start();
         $module->compatibilityNotice();
         $html = ob_get_clean();
         self::assertStringContainsString('notice-warning is-dismissible', $html);
         self::assertStringContainsString('FluentCart is not active.', $html);
+        self::assertCount(1, $GLOBALS['fchub_cp_test_transients']);
+
+        // Cache hit serves stored diagnostic reason without recomputing
+        $cacheKey = array_key_first($GLOBALS['fchub_cp_test_transients']);
+        $GLOBALS['fchub_cp_test_transients'][$cacheKey] = 'Cached incompatibility reason.';
+        ob_start();
+        $module->compatibilityNotice();
+        $cachedHtml = ob_get_clean();
+        self::assertStringContainsString('Cached incompatibility reason.', $cachedHtml);
+        self::assertStringNotContainsString('FluentCart is not active.', $cachedHtml);
+
+        // Empty cached string represents compatible state and outputs nothing
+        $GLOBALS['fchub_cp_test_transients'][$cacheKey] = '';
+        ob_start();
+        $module->compatibilityNotice();
+        self::assertSame('', ob_get_clean());
     }
 }

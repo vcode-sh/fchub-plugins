@@ -142,6 +142,27 @@ final class WidgetBlockTest extends TestCase
         self::assertCount(2, $transport->calls);
     }
 
+    public function testActiveSubscriptionsShortCircuitsWhenCustomerHasNoSubscriptions(): void
+    {
+        $transport = $this->transport([]);
+        $html = $this->render('active-subscriptions', [WidgetContext::KEY => $this->context($transport, false, false)]);
+        self::assertStringContainsString('No active subscriptions.', $html);
+        self::assertSame([], $transport->calls);
+    }
+
+    public function testActiveSubscriptionsCapsPaginationScanAtFivePages(): void
+    {
+        $row = array_replace(ApiFixtures::subscriptions()['subscriptions']['data'][0], ['status' => 'canceled']);
+        $responses = [];
+        for ($page = 1; $page <= 8; $page++) {
+            $responses['subscriptions:' . $page] = ['subscriptions' => $this->page([$row], $page, 8)];
+        }
+        $transport = $this->transport($responses);
+        $html = $this->render('active-subscriptions', [WidgetContext::KEY => $this->context($transport)]);
+        self::assertStringContainsString('No active subscriptions.', $html);
+        self::assertCount(5, $transport->calls);
+    }
+
     public function testWidgetMetadataAndRegistrationShareTheFrozenEditorHandle(): void
     {
         $before = [];
@@ -186,10 +207,10 @@ final class WidgetBlockTest extends TestCase
         return WidgetBlock::render($attributes, '', new \WP_Block(['blockName' => 'fchub-customer-portal/' . $slug], $context));
     }
 
-    private function context(RestTransport $transport, bool $preview = false): WidgetContext
+    private function context(RestTransport $transport, bool $preview = false, bool $hasSubscriptions = true): WidgetContext
     {
         return new WidgetContext(new PortalContext(new PortalLocation(8, 'https://example.test/account', '', '', true),
-            new CustomerIdentity('Jane <script>', 'jane<script>@example.test', '', true),
+            new CustomerIdentity('Jane <script>', 'jane<script>@example.test', '', $hasSubscriptions),
             new RouteContext(false, false, false, [])), new PortalApi($transport), $preview);
     }
 

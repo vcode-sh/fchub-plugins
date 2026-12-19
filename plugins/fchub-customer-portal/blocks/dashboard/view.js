@@ -1,12 +1,13 @@
 import { store, getConfig, getContext, getElement, withSyncEvent } from '@wordpress/interactivity';
 import { actions as routerActions } from '@wordpress/interactivity-router';
 import { write, checkoutUrl, countryInfo } from './requests.js';
-import { clickUrl, ownedUrl, remember, navigatePage, refreshPages } from './navigation.js';
+import { clickUrl, ownedUrl, remember, navigatePage, refreshPages, refreshPopstate } from './navigation.js';
 
 const namespace = 'fchub/customer-portal';
 const lookups = new WeakMap();
+let popstateBound = false;
 const assign = url => window.location.assign(url);
-const scopedRouter = () => ({ navigate:routerActions.navigate, prefetch:routerActions.prefetch });
+const scopedRouter = () => ({ navigate:routerActions.navigate });
 function updateAddressFields(form, locale) {
  for (const wrapper of form.querySelectorAll('[data-fcp-field]')) {
   const field = wrapper.getAttribute('data-fcp-field');
@@ -35,6 +36,12 @@ const { actions } = store(namespace, {
   ready() {
    getContext().ready = true;
    remember(window.location.href);
+   if (!popstateBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    popstateBound = true;
+    window.addEventListener('popstate', () => {
+     refreshPopstate(scopedRouter(), window.location.href, assign).catch(() => {});
+    });
+   }
   },
  },
  actions: {

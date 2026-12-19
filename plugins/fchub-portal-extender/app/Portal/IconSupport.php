@@ -115,25 +115,25 @@ class IconSupport
     }
 
     /**
-     * The tags and attributes our icons need on top of FluentCart's list.
-     * Deliberately no script, no foreignObject, no event handlers, no
-     * xlink:href, no href, and no style on SVG elements.
+     * SVG-only tags and attributes allowed for raw SVG icons.
+     * Deliberately excludes span, script, style, foreignObject, event handlers,
+     * xlink:href, and href.
      *
      * @return array<string, array<string, bool>>
      */
-    private static function iconTags(): array
+    public static function svgTags(): array
     {
         $common = self::COMMON_SVG_ATTRIBUTES;
 
         return [
             'svg' => array_merge($common, [
-                'xmlns'   => true,
-                'width'   => true,
-                'height'  => true,
+                'xmlns'               => true,
+                'width'               => true,
+                'height'              => true,
                 // wp_kses lowercases attribute names before matching, so the
                 // camelCase key alone never matches. Keep both.
-                'viewBox' => true,
-                'viewbox' => true,
+                'viewBox'             => true,
+                'viewbox'             => true,
                 'preserveaspectratio' => true,
             ]),
             'g'        => $common,
@@ -154,8 +154,19 @@ class IconSupport
             'line'     => array_merge($common, ['x1' => true, 'y1' => true, 'x2' => true, 'y2' => true]),
             'polyline' => array_merge($common, ['points' => true]),
             'polygon'  => array_merge($common, ['points' => true]),
+        ];
+    }
+
+    /**
+     * The tags and attributes our icons need on top of FluentCart's list.
+     *
+     * @return array<string, array<string, bool>>
+     */
+    private static function iconTags(): array
+    {
+        return self::svgTags() + [
             // Dashicons are a font glyph on a span, not an SVG at all.
-            'span'     => ['class' => true, 'style' => true],
+            'span' => ['class' => true, 'style' => true],
         ];
     }
 

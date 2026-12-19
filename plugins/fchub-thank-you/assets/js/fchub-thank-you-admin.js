@@ -75,6 +75,7 @@
         props: {
             visible: { type: Boolean, default: false },
             settings: { type: Object, required: true },
+            saving: { type: Boolean, default: false },
         },
         emits: ['update:visible', 'save'],
         data: function () {
@@ -89,8 +90,8 @@
                 searchLoading: false,
                 postTypes: [],
                 postTypesLoading: false,
-                saving: false,
                 searchTimer: null,
+                searchSeq: 0,
             };
         },
         computed: {
@@ -115,19 +116,35 @@
                     if (this.postTypes.length === 0) {
                         this.loadPostTypes();
                     }
+                } else {
+                    this.cancelPendingSearch();
                 }
             },
-            'form.type': function () {
-                this.searchResults = [];
-                this.form.target_id = null;
-            },
-            'form.post_type': function () {
-                this.searchResults = [];
-                this.form.target_id = null;
-            },
+        },
+        beforeUnmount: function () {
+            this.cancelPendingSearch();
         },
         methods: {
+            cancelPendingSearch: function () {
+                if (this.searchTimer) {
+                    clearTimeout(this.searchTimer);
+                    this.searchTimer = null;
+                }
+                this.searchSeq++;
+                this.searchLoading = false;
+            },
+            onTypeChange: function () {
+                this.cancelPendingSearch();
+                this.searchResults = [];
+                this.form.target_id = null;
+            },
+            onPostTypeChange: function () {
+                this.cancelPendingSearch();
+                this.searchResults = [];
+                this.form.target_id = null;
+            },
             syncFromSettings: function () {
+                this.cancelPendingSearch();
                 this.form.type = this.settings.type || 'url';
                 this.form.target_id = this.settings.target_id || null;
                 this.form.url = this.settings.url || '';
@@ -141,6 +158,8 @@
                         permalink: this.settings.target_permalink || '',
                         post_type: this.effectivePostType,
                     }];
+                } else {
+                    this.searchResults = [];
                 }
             },
             loadPostTypes: function () {
@@ -156,15 +175,24 @@
                 var pt = vm.effectivePostType;
                 if (!pt) return;
 
-                if (vm.searchTimer) {
-                    clearTimeout(vm.searchTimer);
-                }
+                vm.cancelPendingSearch();
+                var seq = vm.searchSeq;
                 vm.searchTimer = setTimeout(function () {
+                    vm.searchTimer = null;
                     vm.searchLoading = true;
                     searchContent(pt, query)
-                        .then(function (results) { vm.searchResults = results; })
-                        .catch(function () { vm.searchResults = []; })
-                        .finally(function () { vm.searchLoading = false; });
+                        .then(function (results) {
+                            if (seq !== vm.searchSeq) return;
+                            vm.searchResults = results;
+                        })
+                        .catch(function () {
+                            if (seq !== vm.searchSeq) return;
+                            vm.searchResults = [];
+                        })
+                        .finally(function () {
+                            if (seq !== vm.searchSeq) return;
+                            vm.searchLoading = false;
+                        });
                 }, 300);
             },
             onFocusSearch: function () {
@@ -185,7 +213,7 @@
             onSave: function () {
                 this.$emit('save', {
                     type: this.form.type,
-                    target_id: this.needsContentPicker ? this.form.target_id : null,
+                    target_id: this.needsContentPicker ? (this.form.target_id || null) : null,
                     url: this.form.type === 'url' ? this.form.url : '',
                     post_type: this.form.type === 'cpt' ? this.form.post_type : '',
                 });
@@ -205,7 +233,7 @@
     <div class="fchub-ty-dialog-body">\
         <div class="fchub-ty-field">\
             <label class="fchub-ty-field-label">Redirect type</label>\
-            <el-radio-group v-model="form.type">\
+            <el-radio-group v-model="form.type" @change="onTypeChange">\
                 <el-radio-button value="page">Page</el-radio-button>\
                 <el-radio-button value="post">Post</el-radio-button>\
                 <el-radio-button value="cpt">Custom Post Type</el-radio-button>\
@@ -220,6 +248,7 @@
                 placeholder="Select post type"\
                 :loading="postTypesLoading"\
                 style="width: 100%"\
+                @change="onPostTypeChange"\
             >\
                 <el-option\
                     v-for="pt in postTypes"\
@@ -289,6 +318,7 @@
             return {
                 enabled: false,
                 settings: {
+                    enabled: false,
                     type: 'url',
                     target_id: null,
                     url: '',
@@ -332,6 +362,7 @@
                 request('GET', 'product/' + vm.productId)
                     .then(function (data) {
                         vm.enabled = !!data.enabled;
+                        vm.settings.enabled = !!data.enabled;
                         vm.settings.type = data.type || 'url';
                         vm.settings.target_id = data.target_id || null;
                         vm.settings.url = data.url || '';
@@ -349,16 +380,18 @@
                 request('POST', 'product/' + vm.productId, {
                     enabled: vm.enabled,
                     type: vm.settings.type,
-                    target_id: vm.settings.target_id,
+                    target_id: vm.settings.target_id || null,
                     url: vm.settings.url,
                     post_type: vm.settings.post_type,
                 })
                     .then(function () {
+                        vm.settings.enabled = val;
                         if (window.ElMessage) {
                             window.ElMessage({ type: 'success', message: 'Saved.' });
                         }
                     })
                     .catch(function (err) {
+                        vm.enabled = !val;
                         var msg = (err && err.message) || 'Could not save.';
                         if (window.ElMessage) {
                             window.ElMessage({ type: 'error', message: msg });
@@ -404,7 +437,7 @@
 <div class="fchub-ty-wrap">\
     <div class="fchub-ty-row">\
         <span class="fchub-ty-label">Enable custom redirect</span>\
-        <el-switch :model-value="enabled" @change="onToggle" :disabled="!loaded" />\
+        <el-switch :model-value="enabled" @change="onToggle" :disabled="!loaded || saving" />\
     </div>\
     <transition name="el-fade-in-linear">\
         <div v-if="enabled && loaded" class="fchub-ty-details">\
@@ -418,6 +451,7 @@
     <ConfigDialog\
         v-model:visible="dialogVisible"\
         :settings="settings"\
+        :saving="saving"\
         @save="onDialogSave"\
     />\
 </div>',
@@ -452,17 +486,23 @@
     /*  Sidebar widget registration                                        */
     /* ------------------------------------------------------------------ */
 
-    window.fluent_cart_admin.hooks.addFilter(
-        'single_product_page',
-        'fchub_thank_you',
-        function (widgets) {
-            widgets.push({
-                type: 'vue-component',
-                use_card: true,
-                title: 'Custom Thank You Page',
-                component: ThankYouPageSettings,
-            });
-            return widgets;
-        }
-    );
+    if (
+        window.fluent_cart_admin &&
+        window.fluent_cart_admin.hooks &&
+        typeof window.fluent_cart_admin.hooks.addFilter === 'function'
+    ) {
+        window.fluent_cart_admin.hooks.addFilter(
+            'single_product_page',
+            'fchub_thank_you',
+            function (widgets) {
+                widgets.push({
+                    type: 'vue-component',
+                    use_card: true,
+                    title: 'Custom Thank You Page',
+                    component: ThankYouPageSettings,
+                });
+                return widgets;
+            }
+        );
+    }
 })();

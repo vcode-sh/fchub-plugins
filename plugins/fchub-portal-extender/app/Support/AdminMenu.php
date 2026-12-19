@@ -8,7 +8,7 @@ class AdminMenu
 {
     public static function register(): void
     {
-        add_submenu_page(
+        $hookSuffix = add_submenu_page(
             'fluent-cart',
             __('Portal Extender', 'fchub-portal-extender'),
             __('Portal Extender', 'fchub-portal-extender'),
@@ -17,8 +17,15 @@ class AdminMenu
             [self::class, 'render']
         );
 
-        // Suppress third-party admin notices on our SPA page
-        add_action('load-fluent-cart_page_fchub-portal-extender', [self::class, 'suppressAdminNotices']);
+        if ($hookSuffix) {
+            // Suppress third-party admin notices on our SPA page
+            add_action("load-{$hookSuffix}", [self::class, 'suppressAdminNotices']);
+            add_action('admin_enqueue_scripts', static function (string $hook) use ($hookSuffix): void {
+                if ($hook === $hookSuffix) {
+                    self::enqueueAssets();
+                }
+            });
+        }
     }
 
     public static function suppressAdminNotices(): void
@@ -29,7 +36,6 @@ class AdminMenu
 
     public static function render(): void
     {
-        self::enqueueAssets();
         echo '<style>#wpbody-content { padding-bottom: 0; } #wpbody-content > .notice, #wpbody-content > .updated, #wpbody-content > .error, #wpbody-content > .update-nag { display: none !important; }</style>';
         // Apply dark class early to prevent flash of light theme
         echo '<script>'

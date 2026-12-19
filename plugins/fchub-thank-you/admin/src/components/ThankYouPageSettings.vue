@@ -2,7 +2,7 @@
   <div class="fchub-ty-wrap">
     <div class="fchub-ty-row">
       <span class="fchub-ty-label">Enable custom redirect</span>
-      <el-switch :model-value="enabled" :disabled="!loaded" @change="onToggle" />
+      <el-switch :model-value="enabled" :disabled="!loaded || saving" @change="onToggle" />
     </div>
 
     <transition name="el-fade-in-linear">
@@ -34,7 +34,7 @@
       <div class="fchub-ty-dialog-body">
         <div class="fchub-ty-field">
           <label class="fchub-ty-field-label">Redirect type</label>
-          <el-radio-group v-model="form.type">
+          <el-radio-group v-model="form.type" @change="onTypeChange">
             <el-radio-button value="page">Page</el-radio-button>
             <el-radio-button value="post">Post</el-radio-button>
             <el-radio-button value="cpt">Custom Post Type</el-radio-button>
@@ -49,6 +49,7 @@
             placeholder="Select post type"
             :loading="postTypesLoading"
             style="width: 100%"
+            @change="onPostTypeChange"
           >
             <el-option
               v-for="pt in availablePostTypes"
@@ -106,7 +107,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import {
 	fetchSettings,
 	postTypes as fetchPostTypes,
@@ -157,6 +158,7 @@ const searchLoading = ref(false);
 const availablePostTypes = ref<PostType[]>([]);
 const postTypesLoading = ref(false);
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
+let searchSeq = 0;
 
 const productId = computed(() => props.data.editableProduct?.ID);
 
@@ -196,8 +198,30 @@ const selectedPermalink = computed(() => {
 	return match?.permalink || settings.target_permalink || "";
 });
 
+function cancelPendingSearch(): void {
+	if (searchTimer) {
+		clearTimeout(searchTimer);
+		searchTimer = null;
+	}
+	searchSeq++;
+	searchLoading.value = false;
+}
+
+function onTypeChange(): void {
+	cancelPendingSearch();
+	searchResults.value = [];
+	form.target_id = null;
+}
+
+function onPostTypeChange(): void {
+	cancelPendingSearch();
+	searchResults.value = [];
+	form.target_id = null;
+}
+
 // Sync dialog form from settings when opened
 watch(dialogVisible, (val) => {
+	cancelPendingSearch();
 	if (val) {
 		form.type = settings.type;
 		form.target_id = settings.target_id;
@@ -207,12 +231,14 @@ watch(dialogVisible, (val) => {
 		if (form.target_id && settings.target_label) {
 			searchResults.value = [
 				{
-					id: settings.target_id,
+					id: form.target_id,
 					title: settings.target_label,
 					permalink: settings.target_permalink || "",
 					post_type: effectivePostType.value,
 				},
 			];
+		} else {
+			searchResults.value = [];
 		}
 
 		if (availablePostTypes.value.length === 0) {
@@ -221,21 +247,9 @@ watch(dialogVisible, (val) => {
 	}
 });
 
-// Reset content picker when type or post_type changes
-watch(
-	() => form.type,
-	() => {
-		searchResults.value = [];
-		form.target_id = null;
-	},
-);
-watch(
-	() => form.post_type,
-	() => {
-		searchResults.value = [];
-		form.target_id = null;
-	},
-);
+onBeforeUnmount(() => {
+	cancelPendingSearch();
+});
 
 onMounted(async () => {
 	if (!productId.value) return;
@@ -265,15 +279,22 @@ function remoteSearch(query: string): void {
 	const pt = effectivePostType.value;
 	if (!pt) return;
 
-	if (searchTimer) clearTimeout(searchTimer);
+	cancelPendingSearch();
+	const seq = searchSeq;
 	searchTimer = setTimeout(async () => {
+		searchTimer = null;
 		searchLoading.value = true;
 		try {
-			searchResults.value = await search(pt, query);
+			const results = await search(pt, query);
+			if (seq !== searchSeq) return;
+			searchResults.value = results;
 		} catch {
+			if (seq !== searchSeq) return;
 			searchResults.value = [];
 		} finally {
-			searchLoading.value = false;
+			if (seq === searchSeq) {
+				searchLoading.value = false;
+			}
 		}
 	}, 300);
 }
@@ -292,12 +313,14 @@ async function onToggle(val: boolean): Promise<void> {
 		await saveSettings(productId.value, {
 			enabled: val,
 			type: settings.type,
-			target_id: settings.target_id,
+			target_id: settings.target_id || null,
 			url: settings.url,
 			post_type: settings.post_type,
 		});
+		settings.enabled = val;
 		window.ElMessage?.({ type: "success", message: "Saved." });
 	} catch (err) {
+		enabled.value = !val;
 		const message =
 			err instanceof Error ? err.message : "Could not save.";
 		window.ElMessage?.({ type: "error", message });
@@ -313,7 +336,7 @@ async function onDialogSave(): Promise<void> {
 		const data = await saveSettings(productId.value, {
 			enabled: enabled.value,
 			type: form.type,
-			target_id: needsContentPicker.value ? form.target_id : null,
+			target_id: needsContentPicker.value ? (form.target_id || null) : null,
 			url: form.type === "url" ? form.url : "",
 			post_type: form.type === "cpt" ? form.post_type : "",
 		});

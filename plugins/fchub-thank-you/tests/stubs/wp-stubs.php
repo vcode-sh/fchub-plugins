@@ -48,6 +48,45 @@ if (!function_exists('delete_post_meta')) {
 }
 
 // WordPress content functions
+if (!function_exists('get_post_type')) {
+    function get_post_type(int|WP_Post|null $post = null): string|false
+    {
+        $id = $post instanceof WP_Post ? $post->ID : (int) $post;
+        $map = $GLOBALS['fchub_ty_post_types_by_id'] ?? null;
+        if (is_array($map) && array_key_exists($id, $map)) {
+            return $map[$id];
+        }
+
+        return $id > 0 ? 'fluent-products' : false;
+    }
+}
+
+if (!function_exists('get_post_status')) {
+    function get_post_status(int|WP_Post $post = 0): string|false
+    {
+        $id = is_int($post) ? $post : $post->ID;
+        $map = $GLOBALS['fchub_ty_post_statuses'] ?? null;
+        if (is_array($map) && array_key_exists($id, $map)) {
+            return $map[$id];
+        }
+
+        return 'publish';
+    }
+}
+
+if (!function_exists('update_meta_cache')) {
+    /**
+     * @param list<int> $objectIds
+     * @return array<int, array<string, mixed>>|false
+     */
+    function update_meta_cache(string $metaType, array $objectIds): array|false
+    {
+        $GLOBALS['fchub_ty_meta_cache_calls'][] = [$metaType, $objectIds];
+
+        return [];
+    }
+}
+
 if (!function_exists('get_permalink')) {
     function get_permalink(int|WP_Post $post = 0, bool $leavename = false): string|false
     {
@@ -68,7 +107,7 @@ if (!function_exists('get_post_types')) {
      */
     function get_post_types(array|string $args = [], string $output = 'names', string $operator = 'and'): array
     {
-        return [];
+        return $GLOBALS['fchub_ty_post_types'] ?? [];
     }
 }
 
@@ -162,6 +201,11 @@ if (!function_exists('wp_create_nonce')) {
 if (!function_exists('current_user_can')) {
     function current_user_can(string $capability, mixed ...$args): bool
     {
+        $callback = $GLOBALS['fchub_ty_cap_callback'] ?? null;
+        if (is_callable($callback)) {
+            return (bool) $callback($capability, ...$args);
+        }
+
         return true;
     }
 }
@@ -169,6 +213,8 @@ if (!function_exists('current_user_can')) {
 if (!function_exists('register_rest_route')) {
     function register_rest_route(string $routeNamespace, string $route, array $args = [], bool $override = false): bool
     {
+        $GLOBALS['fchub_ty_rest_routes'][$routeNamespace . $route] = $args;
+
         return true;
     }
 }
@@ -253,6 +299,12 @@ if (!class_exists('WP_REST_Response')) {
 if (!class_exists('WP_Query')) {
     class WP_Query
     {
+        /** @var array<string, mixed> */
+        public static array $lastArgs = [];
+
+        /** @var list<WP_Post> */
+        public static array $nextPosts = [];
+
         /** @var list<WP_Post> */
         public array $posts = [];
         public int $found_posts = 0;
@@ -260,6 +312,8 @@ if (!class_exists('WP_Query')) {
         /** @param array<string, mixed> $query */
         public function __construct(array $query = [])
         {
+            self::$lastArgs = $query;
+            $this->posts = self::$nextPosts;
         }
     }
 }

@@ -26,6 +26,7 @@ final readonly class AddressBookView
     private function group(AddressType $type, array $addresses, Profile $profile): string
     {
         $billing = $type === AddressType::Billing;
+        $defaultOptions = $this->forms->address('', $type);
         $html = '<section><h3>' . esc_html($billing ? __('Billing addresses', 'fchub-customer-portal')
             : __('Shipping addresses', 'fchub-customer-portal')) . '</h3>';
         if ($addresses === []) {
@@ -46,6 +47,9 @@ final readonly class AddressBookView
                     $html .= Parts::meta($label, esc_html($value));
                 }
             }
+            $defaultLabels = $address->type === $type
+                ? $defaultOptions->labels
+                : $this->forms->address('', $address->type)->labels;
             $html .= '</dl><div hidden data-wp-bind--hidden="!context.ready"><details><summary>'
                 . esc_html__('Edit address', 'fchub-customer-portal') . '</summary>'
                 . (new AddressForm())->render(
@@ -53,7 +57,7 @@ final readonly class AddressBookView
                     $this->forms->address($address->country, $address->type),
                     $profile,
                     $address,
-                    $this->forms->address('', $address->type)->labels,
+                    $defaultLabels,
                 )
                 . '</details>';
             if (!$address->isPrimary) {
@@ -66,7 +70,7 @@ final readonly class AddressBookView
         }
         return $html . '<details hidden data-wp-bind--hidden="!context.ready"><summary>'
             . esc_html__('Add address', 'fchub-customer-portal') . '</summary>'
-            . (new AddressForm())->render($type, $this->forms->address('', $type), $profile) . '</details></section>';
+            . (new AddressForm())->render($type, $defaultOptions, $profile) . '</details></section>';
     }
 
     private function action(string $operation, Address $address, string $label): string

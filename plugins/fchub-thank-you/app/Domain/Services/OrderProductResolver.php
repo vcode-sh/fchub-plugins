@@ -23,11 +23,16 @@ final class OrderProductResolver
             return [];
         }
 
-        /** @var list<int> */
-        return $transaction->order->order_items
+        /** @var list<int|string> $rawIds */
+        $rawIds = $transaction->order->order_items
             ->pluck('post_id')
             ->unique()
             ->values()
             ->toArray();
+
+        return array_values(array_filter(
+            array_unique(array_map('intval', $rawIds)),
+            static fn (int $id): bool => $id > 0,
+        ));
     }
 }

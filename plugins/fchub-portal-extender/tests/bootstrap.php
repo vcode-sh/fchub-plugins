@@ -14,6 +14,8 @@ define('ABSPATH', __DIR__ . '/');
 
 $GLOBALS['fchub_pe_filters'] = [];
 $GLOBALS['fchub_pe_enqueued_styles'] = [];
+$GLOBALS['fchub_pe_options'] = [];
+$GLOBALS['fchub_pe_option_updates'] = [];
 
 if (!function_exists('__')) {
     function __(string $text, string $domain = 'default'): string
@@ -29,10 +31,170 @@ if (!function_exists('esc_attr')) {
     }
 }
 
+if (!function_exists('esc_url_raw')) {
+    function esc_url_raw(string $url, ?array $protocols = null): string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return '';
+        }
+        $url = preg_replace('|[^a-z0-9-~+_.?#=!&;,/:%@$\|*\'()\[\]\\x80-\\xff]|i', '', $url) ?? '';
+        $allowed = $protocols ?? ['http', 'https'];
+        $scheme = parse_url($url, PHP_URL_SCHEME);
+        if ($scheme === false || ($scheme !== null && !in_array(strtolower($scheme), $allowed, true))) {
+            return '';
+        }
+
+        return $url;
+    }
+}
+
 if (!function_exists('sanitize_key')) {
     function sanitize_key($key): string
     {
         return strtolower(preg_replace('/[^a-zA-Z0-9_\-]/', '', (string) $key) ?? '');
+    }
+}
+
+if (!function_exists('sanitize_html_class')) {
+    function sanitize_html_class(string $classname, string $fallback = ''): string
+    {
+        $sanitized = preg_replace('|%[a-fA-F0-9][a-fA-F0-9]|', '', $classname) ?? '';
+        $sanitized = preg_replace('/[^A-Za-z0-9_-]/', '', $sanitized) ?? '';
+
+        return $sanitized === '' && $fallback !== '' ? sanitize_html_class($fallback) : $sanitized;
+    }
+}
+
+if (!function_exists('sanitize_text_field')) {
+    function sanitize_text_field(string $str): string
+    {
+        return trim(strip_tags($str));
+    }
+}
+
+if (!function_exists('sanitize_title')) {
+    function sanitize_title(string $title): string
+    {
+        $slug = strtolower(trim($title));
+        $slug = preg_replace('/[^a-z0-9\-]+/', '-', $slug) ?? '';
+
+        return trim($slug, '-');
+    }
+}
+
+if (!function_exists('absint')) {
+    function absint($maybeint): int
+    {
+        return abs((int) $maybeint);
+    }
+}
+
+if (!function_exists('wp_generate_uuid4')) {
+    function wp_generate_uuid4(): string
+    {
+        return sprintf(
+            '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
+            random_int(0, 0xffff),
+            random_int(0, 0xffff),
+            random_int(0, 0xffff),
+            random_int(0, 0x0fff) | 0x4000,
+            random_int(0, 0x3fff) | 0x8000,
+            random_int(0, 0xffff),
+            random_int(0, 0xffff),
+            random_int(0, 0xffff)
+        );
+    }
+}
+
+if (!function_exists('current_time')) {
+    function current_time(string $type): string
+    {
+        return '2026-01-01 00:00:00';
+    }
+}
+
+if (!function_exists('get_option')) {
+    function get_option(string $option, $default = false)
+    {
+        return $GLOBALS['fchub_pe_options'][$option] ?? $default;
+    }
+}
+
+if (!function_exists('update_option')) {
+    function update_option(string $option, $value, $autoload = null): bool
+    {
+        $GLOBALS['fchub_pe_options'][$option] = $value;
+        $GLOBALS['fchub_pe_option_updates'][] = [
+            'option'   => $option,
+            'value'    => $value,
+            'autoload' => $autoload,
+        ];
+
+        return true;
+    }
+}
+
+if (!function_exists('wp_kses')) {
+    /**
+     * Minimal allowlist-enforcing wp_kses stub matching WordPress's lowercase
+     * tag/attribute filtering for SVG unit tests.
+     *
+     * @param array<string, array<string, bool>> $allowedHtml
+     */
+    function wp_kses(string $content, array $allowedHtml): string
+    {
+        $normalized = [];
+        foreach ($allowedHtml as $tag => $attrs) {
+            $normalized[strtolower($tag)] = array_change_key_case($attrs, CASE_LOWER);
+        }
+
+        $allowedTagList = implode('', array_map(static fn (string $tag): string => '<' . $tag . '>', array_keys($normalized)));
+        $stripped = strip_tags($content, $allowedTagList);
+
+        return (string) preg_replace_callback(
+            '/<(\/?)([a-z][a-z0-9:-]*)([^>]*?)(\/?)>/i',
+            static function (array $match) use ($normalized): string {
+                $closing = $match[1] === '/';
+                $tag = strtolower($match[2]);
+                $selfClosing = $match[4] === '/';
+
+                if (!isset($normalized[$tag])) {
+                    return '';
+                }
+
+                if ($closing) {
+                    return '</' . $tag . '>';
+                }
+
+                $allowedAttrs = $normalized[$tag];
+                $attrs = '';
+                preg_match_all(
+                    '/([a-z_:][-a-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i',
+                    $match[3],
+                    $attrMatches,
+                    PREG_SET_ORDER
+                );
+                foreach ($attrMatches as $attr) {
+                    $name = strtolower($attr[1]);
+                    if (empty($allowedAttrs[$name])) {
+                        continue;
+                    }
+                    $val = $attr[2] !== '' ? $attr[2] : ($attr[3] !== '' ? $attr[3] : ($attr[4] ?? ''));
+                    $attrs .= ' ' . $attr[1] . '="' . esc_attr($val) . '"';
+                }
+
+                return '<' . $tag . $attrs . ($selfClosing ? ' /' : '') . '>';
+            },
+            $stripped
+        );
+    }
+}
+
+if (!function_exists('wp_kses_post')) {
+    function wp_kses_post(string $data): string
+    {
+        return strip_tags($data, '<p><a><strong><em><br><ul><ol><li><div><span>');
     }
 }
 

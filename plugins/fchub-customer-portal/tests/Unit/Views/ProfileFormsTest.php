@@ -107,4 +107,15 @@ final class ProfileFormsTest extends TestCase
         }
     }
 
+    public function testCountriesOptionsAreMemoizedAcrossAddressBookRender(): void
+    {
+        $raw = ApiFixtures::profile()['data'];
+        $raw['billing_address'][] = array_replace($raw['billing_address'][0], ['id' => 99, 'is_primary' => '0']);
+        $profile = Profile::fromApi(Fields::of($raw, 'profile'));
+
+        LocalizationManager::$countriesCalls = 0;
+        (new ProfileView(new PortalForms()))->render($profile);
+
+        self::assertSame(1, LocalizationManager::$countriesCalls);
+    }
 }

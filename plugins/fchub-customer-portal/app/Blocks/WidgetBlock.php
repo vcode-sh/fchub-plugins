@@ -15,6 +15,8 @@ defined('ABSPATH') || exit;
 /** Renders only within an admitted native portal context or trusted sample preview. */
 final readonly class WidgetBlock
 {
+    private const MAX_SUBSCRIPTION_PAGES = 5;
+
     /** @param array<string, mixed> $attributes */
     public static function render(array $attributes, string $content, \WP_Block $block): string
     {
@@ -32,7 +34,9 @@ final readonly class WidgetBlock
         $count = $widget->count($attributes['count'] ?? null);
         $html = match ($widget) {
             Widget::Greeting => $view->greeting($context->portal->customer),
-            Widget::ActiveSubscriptions => $view->activeSubscriptions(self::activeSubscriptions($context->api)),
+            Widget::ActiveSubscriptions => $view->activeSubscriptions(
+                $context->portal->customer->hasSubscriptions ? self::activeSubscriptions($context->api) : []
+            ),
             Widget::RecentOrders => $view->recentOrders(array_slice($context->api->orders(1, '')->items, 0, $count)),
             Widget::Downloads => $view->downloads(array_slice($context->api->downloads(1)->items, 0, $count)),
         };
@@ -56,7 +60,7 @@ final readonly class WidgetBlock
                 }
             }
             $pageNumber++;
-        } while ($page->hasNext());
+        } while ($page->hasNext() && $pageNumber <= self::MAX_SUBSCRIPTION_PAGES);
         return $active;
     }
 }

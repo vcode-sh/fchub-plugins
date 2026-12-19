@@ -1,6 +1,11 @@
 import { sameOriginUrl } from './requests.js';
 export const regionId = 'fchub-customer-portal';
 export const visited = new Set();
+let popstateSeq = 0;
+function normalizeUrl(value) {
+ const url = new URL(value);
+ return url.origin+url.pathname+url.search;
+}
 export function ownedUrl(value,base,current) {
  const url = sameOriginUrl(value,current);
  const root = sameOriginUrl(base,current).pathname.replace(/\/$/,'');
@@ -16,8 +21,7 @@ export function clickUrl(event,link,base,current) {
  } catch { return null; }
 }
 export function remember(value) {
- const url = new URL(value);
- visited.add(url.origin+url.pathname+url.search);
+ visited.add(normalizeUrl(value));
 }
 export async function documentHtml(value,current,fetcher = fetch) {
  const url = sameOriginUrl(value,current);
@@ -30,6 +34,7 @@ export async function documentHtml(value,current,fetcher = fetch) {
  return {html,url:finalUrl.href,owned:regions.length === 1 && regions[0].getAttribute('data-wp-interactive') === 'fchub/customer-portal'};
 }
 export async function navigatePage(url,router,current,assign) {
+ popstateSeq++;
  const page = await documentHtml(url,current);
  if (!page.owned) { assign(page.url); return false; }
  await router.navigate(url,{html:page.html,force:true});
@@ -37,18 +42,24 @@ export async function navigatePage(url,router,current,assign) {
  return true;
 }
 export async function refreshPages(router,current,assign) {
- const currentUrl = new URL(current); currentUrl.hash = '';
- const urls = [...visited].filter(url=>url !== currentUrl.href);
- for (let index=0;index<urls.length;index+=4) {
-  const pages = await Promise.all(urls.slice(index,index+4).map(async url=>({...await documentHtml(url,current),requestedUrl:url})));
-  for (const page of pages) {
-   if (!page.owned) { assign(page.url); return false; }
-   await router.prefetch(page.requestedUrl,{html:page.html,force:true});
-  }
- }
- const page = await documentHtml(currentUrl.href,current);
+ popstateSeq++;
+ const currentUrl = normalizeUrl(current);
+ const page = await documentHtml(currentUrl,current);
  if (!page.owned) { assign(page.url); return false; }
- await router.navigate(currentUrl.href,{html:page.html,force:true,replace:true});
- remember(currentUrl.href);
+ visited.clear();
+ await router.navigate(currentUrl,{html:page.html,force:true,replace:true});
+ remember(currentUrl);
+ return true;
+}
+export async function refreshPopstate(router,current,assign) {
+ const targetUrl = normalizeUrl(current);
+ if (visited.has(targetUrl)) return false;
+ const seq = ++popstateSeq;
+ const page = await documentHtml(targetUrl,current);
+ if (seq !== popstateSeq) return false;
+ if (!page.owned) { assign(page.url); return false; }
+ await router.navigate(targetUrl,{html:page.html,force:true,replace:true});
+ if (seq !== popstateSeq) return false;
+ remember(targetUrl);
  return true;
 }

@@ -150,9 +150,11 @@ class EndpointRegistrar
     {
         $query = new \WP_Query([
             'post_type'      => 'page',
+            'post_status'    => 'publish',
             'post__in'       => [$pageId],
             'posts_per_page' => 1,
             'orderby'        => 'post__in',
+            'no_found_rows'  => true,
         ]);
 
         if ($query->have_posts()) {
@@ -196,12 +198,14 @@ class EndpointRegistrar
         );
 
         // Inline script to measure offset and set max-height to fill remaining viewport.
-        // Runs once on load and again on resize to stay responsive.
+        // Runs once on load and again on resize to stay responsive, detaching once removed.
         printf(
             '<script>(function(){var el=document.getElementById("%s");if(!el)return;'
-            . 'function fit(){var r=el.getBoundingClientRect();el.style.maxHeight=Math.max(200,window.innerHeight-r.top-24)+"px";}'
+            . 'var obs=new MutationObserver(function(m,o){fit();o.disconnect();});'
+            . 'function fit(){if(!el.isConnected){window.removeEventListener("resize",fit);obs.disconnect();return;}'
+            . 'var r=el.getBoundingClientRect();el.style.maxHeight=Math.max(200,window.innerHeight-r.top-24)+"px";}'
             . 'fit();window.addEventListener("resize",fit);'
-            . 'new MutationObserver(function(m,o){fit();o.disconnect();}).observe(el.parentElement||document.body,{childList:true,subtree:true});'
+            . 'obs.observe(el.parentElement||document.body,{childList:true,subtree:true});'
             . '})();</script>',
             esc_js($id)
         );
@@ -211,9 +215,11 @@ class EndpointRegistrar
     {
         $query = new \WP_Query([
             'post_type'      => $postType,
+            'post_status'    => 'publish',
             'post__in'       => [$postId],
             'posts_per_page' => 1,
             'orderby'        => 'post__in',
+            'no_found_rows'  => true,
         ]);
 
         if ($query->have_posts()) {
@@ -240,7 +246,7 @@ class EndpointRegistrar
     private static function resolveIcon(array $endpoint): string
     {
         if ($endpoint['icon_type'] === 'dashicon') {
-            $icon = esc_attr($endpoint['icon_value']);
+            $icon = esc_attr(sanitize_html_class((string) $endpoint['icon_value']));
             return '<span class="dashicons ' . $icon . '" style="font-size:20px;width:20px;height:20px;"></span>';
         }
 

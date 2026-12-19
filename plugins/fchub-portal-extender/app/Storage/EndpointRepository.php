@@ -4,6 +4,7 @@ namespace FChubPortalExtender\Storage;
 
 defined('ABSPATH') || exit;
 
+use FChubPortalExtender\Portal\IconSupport;
 use FChubPortalExtender\Portal\MenuPlacement;
 
 class EndpointRepository
@@ -68,6 +69,8 @@ class EndpointRepository
             }
         }
 
+        $iconType = in_array($data['icon_type'] ?? '', ['svg', 'dashicon', 'url'], true) ? $data['icon_type'] : 'svg';
+
         $endpoint = [
             'id'             => wp_generate_uuid4(),
             'slug'           => sanitize_title($data['slug']),
@@ -75,8 +78,8 @@ class EndpointRepository
             'type'           => in_array($data['type'] ?? '', ['page_id', 'shortcode', 'html', 'iframe', 'redirect', 'custom_post']) ? $data['type'] : 'page_id',
             'page_id'        => absint($data['page_id'] ?? 0),
             'shortcode'      => sanitize_text_field($data['shortcode'] ?? ''),
-            'icon_type'      => in_array($data['icon_type'] ?? '', ['svg', 'dashicon', 'url']) ? $data['icon_type'] : 'svg',
-            'icon_value'     => $this->sanitizeIconValue($data['icon_type'] ?? 'svg', $data['icon_value'] ?? ''),
+            'icon_type'      => $iconType,
+            'icon_value'     => $this->sanitizeIconValue($iconType, $data['icon_value'] ?? ''),
             'position'       => $maxPosition + 1,
             'menu_anchor'    => $this->sanitizeMenuAnchor($data['menu_anchor'] ?? null),
             'menu_placement' => $this->sanitizeMenuPlacement($data['menu_placement'] ?? null),
@@ -166,14 +169,16 @@ class EndpointRepository
             $endpoints[$index]['cpt_post_id'] = absint($data['cpt_post_id']);
         }
 
-        if (isset($data['icon_type']) && in_array($data['icon_type'], ['svg', 'dashicon', 'url'])) {
+        $iconTypeChanged = false;
+        if (isset($data['icon_type']) && in_array($data['icon_type'], ['svg', 'dashicon', 'url'], true)) {
+            $iconTypeChanged = ($endpoints[$index]['icon_type'] ?? '') !== $data['icon_type'];
             $endpoints[$index]['icon_type'] = $data['icon_type'];
         }
 
-        if (isset($data['icon_value'])) {
+        if (isset($data['icon_value']) || $iconTypeChanged) {
             $endpoints[$index]['icon_value'] = $this->sanitizeIconValue(
                 $endpoints[$index]['icon_type'],
-                $data['icon_value']
+                $data['icon_value'] ?? ($endpoints[$index]['icon_value'] ?? '')
             );
         }
 
@@ -310,28 +315,28 @@ class EndpointRepository
         return MenuPlacement::isValidPlacement($placement) ? $placement : MenuPlacement::DEFAULT_PLACEMENT;
     }
 
-    private function sanitizeIconValue(string $type, string $value): string
+    public function sanitizeIconValue(string $type, mixed $value): string
     {
+        $raw = is_scalar($value) ? (string) $value : '';
+
         if ($type === 'url') {
-            return esc_url_raw($value);
+            return esc_url_raw($raw, ['http', 'https']);
         }
 
         if ($type === 'dashicon') {
-            return sanitize_text_field($value);
+            return sanitize_html_class($raw);
         }
 
-        // SVG — strip script tags, event handlers, and dangerous attributes
-        $value = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $value);
-        $value = preg_replace('/\bon\w+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]*)/i', '', $value);
-        $value = preg_replace('/xlink:href\s*=\s*(?:"[^"]*"|\'[^\']*\')/i', '', $value);
-        $value = preg_replace('/href\s*=\s*["\']?\s*javascript:/i', '', $value);
-        $value = preg_replace('/<foreignObject\b[^>]*>.*?<\/foreignObject>/is', '', $value);
+        // Drop executable and style element bodies (including whitespace before '>'
+        // and unclosed tags) before passing through the strict SVG-only allowlist.
+        $raw = (string) preg_replace('/<(script|foreignObject|style)\b[^>]*>.*?<\/\1\s*>/is', '', $raw);
+        $raw = (string) preg_replace('/<(script|foreignObject|style)\b.*$/is', '', $raw);
 
-        return $value;
+        return trim(wp_kses($raw, IconSupport::svgTags()));
     }
 
     private function save(array $endpoints): void
     {
-        update_option(self::OPTION_KEY, $endpoints, false);
+        update_option(self::OPTION_KEY, $endpoints, true);
     }
 }

@@ -330,3 +330,19 @@ function rest_url($path = '', $scheme = 'rest'): string
 {
     return rtrim($GLOBALS['fchub_cp_test_rest_root'] ?? home_url('wp-json/'), '/') . '/' . ltrim($path, '/');
 }
+
+function get_current_screen(): ?object
+{
+    return $GLOBALS['fchub_cp_test_screen'] ?? null;
+}
+
+function get_transient(string $transient): mixed
+{
+    return $GLOBALS['fchub_cp_test_transients'][$transient] ?? false;
+}
+
+function set_transient(string $transient, mixed $value, int $expiration = 0): bool
+{
+    $GLOBALS['fchub_cp_test_transients'][$transient] = $value;
+    return true;
+}

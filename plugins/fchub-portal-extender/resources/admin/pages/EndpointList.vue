@@ -62,7 +62,30 @@
 
         <el-table-column label="Icon" width="70" align="center">
           <template #default="{ row }">
-            <span v-if="row.icon_value" class="icon-preview" v-html="getIconPreview(row)" />
+            <span
+              v-if="row.icon_type === 'svg' && sanitizeSvgPreview(row.icon_value)"
+              class="icon-preview"
+              v-html="sanitizeSvgPreview(row.icon_value)"
+            />
+            <span
+              v-else-if="row.icon_value && row.icon_type === 'dashicon' && safeDashiconClass(row.icon_value)"
+              class="icon-preview"
+            >
+              <span
+                :class="['dashicons', safeDashiconClass(row.icon_value)]"
+                style="font-size:18px;width:18px;height:18px;"
+              />
+            </span>
+            <span
+              v-else-if="row.icon_value && row.icon_type === 'url' && safeIconUrl(row.icon_value)"
+              class="icon-preview"
+            >
+              <img
+                :src="safeIconUrl(row.icon_value)"
+                style="width:18px;height:18px;object-fit:contain;"
+                alt=""
+              />
+            </span>
             <span v-else class="icon-preview-empty">—</span>
           </template>
         </el-table-column>
@@ -112,6 +135,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Top, Bottom, MoreFilled, Edit, Delete, Grid } from '@element-plus/icons-vue'
 import { endpoints as endpointsApi } from '@/api/index.js'
+import { sanitizeSvgPreview, safeDashiconClass, safeIconUrl } from '@/utils/sanitizeIcon.js'
 
 const router = useRouter()
 const endpointList = ref([])
@@ -200,14 +224,6 @@ function typeTag(type) {
     custom_post: { label: 'Post', type: '' },
   }
   return map[type] || { label: type, type: 'info' }
-}
-
-function getIconPreview(row) {
-  if (!row.icon_value) return ''
-  if (row.icon_type === 'svg') return row.icon_value
-  if (row.icon_type === 'dashicon') return `<span class="dashicons ${row.icon_value}" style="font-size:18px;width:18px;height:18px;"></span>`
-  if (row.icon_type === 'url') return `<img src="${row.icon_value}" style="width:18px;height:18px;object-fit:contain;" alt="" />`
-  return ''
 }
 
 onMounted(fetchEndpoints)

@@ -121,4 +121,49 @@ final class ProductRedirectResolverTest extends TestCase
 
         self::assertSame('https://old-site.com/thanks', $resolver->resolve([1]));
     }
+
+    public function testSkipsUnpublishedTargetPostsAndFallsThrough(): void
+    {
+        $GLOBALS['fchub_ty_post_statuses'] = [
+            42 => 'draft',
+            43 => 'trash',
+            44 => 'private',
+            45 => false,
+            46 => 'publish',
+        ];
+
+        try {
+            $resolver = $this->makeResolver([
+                1 => new RedirectSettings(enabled: true, type: RedirectType::Page, targetId: 42),
+                2 => new RedirectSettings(enabled: true, type: RedirectType::Post, targetId: 43),
+                3 => new RedirectSettings(enabled: true, type: RedirectType::Cpt, targetId: 44, postType: 'course'),
+                4 => new RedirectSettings(enabled: true, type: RedirectType::Page, targetId: 45),
+                5 => new RedirectSettings(enabled: true, type: RedirectType::Page, targetId: 46),
+            ]);
+
+            self::assertSame('http://localhost/?p=46', $resolver->resolve([1, 2, 3, 4, 5]));
+        } finally {
+            unset($GLOBALS['fchub_ty_post_statuses']);
+        }
+    }
+
+    public function testPrimesPostMetaCacheOnlyWhenMultipleProductsExist(): void
+    {
+        $GLOBALS['fchub_ty_meta_cache_calls'] = [];
+
+        try {
+            $resolver = $this->makeResolver([
+                1 => new RedirectSettings(enabled: false),
+                2 => new RedirectSettings(enabled: false),
+            ]);
+
+            $resolver->resolve([1]);
+            self::assertSame([], $GLOBALS['fchub_ty_meta_cache_calls']);
+
+            $resolver->resolve([1, 2]);
+            self::assertSame([['post', [1, 2]]], $GLOBALS['fchub_ty_meta_cache_calls']);
+        } finally {
+            unset($GLOBALS['fchub_ty_meta_cache_calls']);
+        }
+    }
 }

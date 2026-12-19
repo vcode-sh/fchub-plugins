@@ -16,12 +16,25 @@ use FChubCustomerPortal\Navigation\NavItems;
 defined('ABSPATH') || exit;
 
 /** Registers editor-only navigation discovery and the post-permission core preview adapter. */
-final readonly class EditorApiModule implements ModuleContract
+final class EditorApiModule implements ModuleContract
 {
+    private ?Preview $preview = null;
+
     public function register(): void
     {
         add_action('rest_api_init', [$this, 'registerRoutes']);
-        add_filter('rest_dispatch_request', [new Preview(PortalGate::fromRuntime()), 'dispatch'], 10, 4);
+        add_filter('rest_dispatch_request', [$this, 'dispatchPreview'], 10, 4);
+    }
+
+    /** @param array<string, mixed> $handler */
+    public function dispatchPreview(mixed $result, \WP_REST_Request $request, string $route, array $handler): mixed
+    {
+        if ($result !== null || $request->get_param('context') !== 'edit') {
+            return $result;
+        }
+        $this->preview ??= new Preview(PortalGate::fromRuntime());
+
+        return $this->preview->dispatch($result, $request, $route, $handler);
     }
 
     public function registerRoutes(): void

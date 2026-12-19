@@ -248,9 +248,9 @@
               :rows="4"
               placeholder='<svg xmlns="http://www.w3.org/2000/svg" ...>...</svg>'
             />
-            <div v-if="form.icon_value" class="icon-preview-box">
+            <div v-if="sanitizedSvgPreview" class="icon-preview-box">
               <span class="icon-preview-label">Preview:</span>
-              <span class="icon-preview-render" v-html="form.icon_value" />
+              <span class="icon-preview-render" v-html="sanitizedSvgPreview" />
             </div>
           </el-form-item>
 
@@ -268,22 +268,22 @@
                 :value="icon.value"
               >
                 <div style="display: flex; align-items: center; gap: 8px;">
-                  <span :class="'dashicons ' + icon.value" style="font-size:16px;width:16px;height:16px;" />
+                  <span :class="['dashicons', icon.value]" style="font-size:16px;width:16px;height:16px;" />
                   <span>{{ icon.label }}</span>
                 </div>
               </el-option>
             </el-select>
-            <div v-if="form.icon_value && form.icon_type === 'dashicon'" class="icon-preview-box">
+            <div v-if="safeDashiconPreview && form.icon_type === 'dashicon'" class="icon-preview-box">
               <span class="icon-preview-label">Preview:</span>
-              <span :class="'dashicons ' + form.icon_value" style="font-size:20px;width:20px;height:20px;" />
+              <span :class="['dashicons', safeDashiconPreview]" style="font-size:20px;width:20px;height:20px;" />
             </div>
           </el-form-item>
 
           <el-form-item v-if="form.icon_type === 'url'" label="Image URL">
             <el-input v-model="form.icon_value" placeholder="https://example.com/icon.png" />
-            <div v-if="form.icon_value && form.icon_type === 'url'" class="icon-preview-box">
+            <div v-if="safeUrlPreview && form.icon_type === 'url'" class="icon-preview-box">
               <span class="icon-preview-label">Preview:</span>
-              <img :src="form.icon_value" style="width:20px;height:20px;object-fit:contain;" alt="" />
+              <img :src="safeUrlPreview" style="width:20px;height:20px;object-fit:contain;" alt="" />
             </div>
           </el-form-item>
         </div>
@@ -300,7 +300,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
@@ -311,6 +311,7 @@ import {
   postTypes as postTypesApi,
   posts as postsApi,
 } from '@/api/index.js'
+import { sanitizeSvgPreview, safeDashiconClass, safeIconUrl } from '@/utils/sanitizeIcon.js'
 
 const props = defineProps({
   isNew: { type: Boolean, default: false },
@@ -327,6 +328,10 @@ const postTypeOptions = ref([])
 const cptPostOptions = ref([])
 const cptPostsLoading = ref(false)
 const slugManuallyEdited = ref(false)
+let pagesSearchTimer = null
+let pagesSearchSeq = 0
+let cptPostsSearchTimer = null
+let cptPostsSearchSeq = 0
 
 // Last resort only: the API tells us the real default. These match the PHP
 // defaults so the editor still works when the placements route is unreachable.
@@ -497,6 +502,16 @@ function fallbackPlacementOption(value) {
   }
 }
 
+const sanitizedSvgPreview = computed(() =>
+  form.icon_type === 'svg' ? sanitizeSvgPreview(form.icon_value) : ''
+)
+const safeDashiconPreview = computed(() =>
+  form.icon_type === 'dashicon' ? safeDashiconClass(form.icon_value) : ''
+)
+const safeUrlPreview = computed(() =>
+  form.icon_type === 'url' ? safeIconUrl(form.icon_value) : ''
+)
+
 const menuPlacementChoices = computed(() => {
   if (menuPlacementOptions.value.length) return menuPlacementOptions.value
   return [fallbackPlacementOption(form.menu_placement_value || defaultMenuPlacementValue.value)]
@@ -538,37 +553,86 @@ async function fetchPostTypes() {
   }
 }
 
+function clearCptPostsTimer() {
+  if (cptPostsSearchTimer) {
+    clearTimeout(cptPostsSearchTimer)
+    cptPostsSearchTimer = null
+  }
+}
+
+function clearPagesTimer() {
+  if (pagesSearchTimer) {
+    clearTimeout(pagesSearchTimer)
+    pagesSearchTimer = null
+  }
+}
+
 function onPostTypeChange() {
+  clearCptPostsTimer()
+  cptPostsSearchSeq++
+  cptPostsLoading.value = false
   form.cpt_post_id = null
   cptPostOptions.value = []
   if (form.cpt_post_type) {
-    searchCptPosts('')
+    executeSearchCptPosts('')
   }
 }
 
-async function searchCptPosts(query) {
-  if (!form.cpt_post_type) return
+async function executeSearchCptPosts(query) {
+  const postType = form.cpt_post_type
+  if (!postType) return
+  const seq = ++cptPostsSearchSeq
   cptPostsLoading.value = true
   try {
-    const res = await postsApi.search(form.cpt_post_type, query || '')
+    const res = await postsApi.search(postType, query || '')
+    if (seq !== cptPostsSearchSeq) return
     cptPostOptions.value = res.posts || []
   } catch {
+    if (seq !== cptPostsSearchSeq) return
     cptPostOptions.value = []
   } finally {
-    cptPostsLoading.value = false
+    if (seq === cptPostsSearchSeq) {
+      cptPostsLoading.value = false
+    }
   }
 }
 
-async function searchPages(query) {
+function searchCptPosts(query) {
+  if (!form.cpt_post_type) return
+  clearCptPostsTimer()
+  cptPostsSearchSeq++
+  cptPostsLoading.value = false
+  cptPostsSearchTimer = setTimeout(() => {
+    cptPostsSearchTimer = null
+    executeSearchCptPosts(query)
+  }, 250)
+}
+
+async function executeSearchPages(query) {
+  const seq = ++pagesSearchSeq
   pagesLoading.value = true
   try {
     const res = await pagesApi.search(query || '')
+    if (seq !== pagesSearchSeq) return
     pageOptions.value = res.pages || []
   } catch {
+    if (seq !== pagesSearchSeq) return
     pageOptions.value = []
   } finally {
-    pagesLoading.value = false
+    if (seq === pagesSearchSeq) {
+      pagesLoading.value = false
+    }
   }
+}
+
+function searchPages(query) {
+  clearPagesTimer()
+  pagesSearchSeq++
+  pagesLoading.value = false
+  pagesSearchTimer = setTimeout(() => {
+    pagesSearchTimer = null
+    executeSearchPages(query)
+  }, 250)
 }
 
 async function loadEndpoint(id) {
@@ -688,15 +752,30 @@ async function save() {
 }
 
 onMounted(async () => {
-  fetchPostTypes()
-  // Awaited so loadEndpoint() has the real default to fall back on.
-  await fetchMenuPlacements()
-
   if (!props.isNew && route.params.id) {
-    loadEndpoint(route.params.id)
+    // Load post types and placements in parallel before hydrating the endpoint
+    // so loadEndpoint() has the real default placement to fall back on.
+    await Promise.all([
+      fetchPostTypes(),
+      fetchMenuPlacements(),
+    ])
+    await loadEndpoint(route.params.id)
   } else {
-    searchPages('')
+    await Promise.all([
+      fetchPostTypes(),
+      fetchMenuPlacements(),
+      executeSearchPages(''),
+    ])
   }
+})
+
+onBeforeUnmount(() => {
+  clearPagesTimer()
+  clearCptPostsTimer()
+  pagesSearchSeq++
+  cptPostsSearchSeq++
+  pagesLoading.value = false
+  cptPostsLoading.value = false
 })
 </script>
 

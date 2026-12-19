@@ -188,10 +188,11 @@ namespace FluentCart\App\Services\Localization {
     final class LocalizationManager
     {
         public static array $countries = [['value' => 'GB', 'name' => 'United Kingdom']];
+        public static int $countriesCalls = 0;
         public static array $states = [];
         public static array $locale = [];
         public static function getInstance(): self { return new self(); }
-        public function countriesOptions(): array { return self::$countries; }
+        public function countriesOptions(): array { self::$countriesCalls++; return self::$countries; }
         public function statesOptions(?string $country = null): array { return self::$states; }
         public function addressLocales(?string $country = null): array { return self::$locale; }
     }

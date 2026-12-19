@@ -2,9 +2,9 @@ import ThankYouPageSettings from "./components/ThankYouPageSettings.vue";
 
 declare global {
 	interface Window {
-		fluent_cart_admin: {
-			hooks: {
-				addFilter: (
+		fluent_cart_admin?: {
+			hooks?: {
+				addFilter?: (
 					hookName: string,
 					namespace: string,
 					callback: (value: unknown) => unknown,
@@ -23,7 +23,7 @@ interface SidebarWidget {
 	component: typeof ThankYouPageSettings;
 }
 
-window.fluent_cart_admin.hooks.addFilter(
+window.fluent_cart_admin?.hooks?.addFilter?.(
 	"single_product_page",
 	"fchub-thank-you",
 	(widgets: unknown): unknown => {

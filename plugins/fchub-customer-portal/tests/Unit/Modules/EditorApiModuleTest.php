@@ -46,4 +46,49 @@ final class EditorApiModuleTest extends TestCase
         ];
         self::assertSame(['key' => 'new-extension', 'label' => 'New extension'], ($route['callback'])()[8]);
     }
+
+    public function testDispatchPreviewSkipsNonEditRequestsAndDelegatesPermittedEditPreview(): void
+    {
+        $module = new EditorApiModule();
+        $route = '/wp/v2/block-renderer/(?P<name>[a-z0-9-]+/[a-z0-9-]+)';
+        $capturedContext = null;
+        $controller = new \WP_REST_Block_Renderer_Controller(static function (\WP_REST_Request $req) use (&$capturedContext): array {
+            $capturedContext = apply_filters('render_block_context', [], ['blockName' => 'fchub-customer-portal/greeting'], null);
+            return ['rendered' => '<section>preview</section>'];
+        });
+        $handler = [
+            'callback' => [$controller, 'get_item'],
+            'permission_callback' => [$controller, 'get_item_permissions_check'],
+        ];
+
+        // Non-edit request short-circuits without invoking controller
+        $viewRequest = new \WP_REST_Request('GET', '/wp/v2/block-renderer/fchub-customer-portal/greeting');
+        $viewRequest->set_param('context', 'view');
+        $viewRequest->set_param('name', 'fchub-customer-portal/greeting');
+        self::assertNull($module->dispatchPreview(null, $viewRequest, $route, $handler));
+        self::assertSame(0, $controller->calls);
+
+        // Pre-existing result short-circuits without invoking controller
+        $editRequest = new \WP_REST_Request('GET', '/wp/v2/block-renderer/fchub-customer-portal/greeting');
+        $editRequest->set_param('context', 'edit');
+        $editRequest->set_param('name', 'fchub-customer-portal/greeting');
+        self::assertSame(['rendered' => 'already'], $module->dispatchPreview(['rendered' => 'already'], $editRequest, $route, $handler));
+        self::assertSame(0, $controller->calls);
+
+        // Permitted edit request delegates to Preview and injects sample WidgetContext
+        $GLOBALS['fchub_cp_test_user_id'] = 7;
+        $GLOBALS['fchub_cp_test_capabilities']['edit_posts'] = true;
+        try {
+            $response = $module->dispatchPreview(null, $editRequest, $route, $handler);
+            self::assertSame(['rendered' => '<section>preview</section>'], $response);
+            self::assertSame(1, $controller->calls);
+            self::assertInstanceOf(
+                \FChubCustomerPortal\Frontend\WidgetContext::class,
+                $capturedContext[\FChubCustomerPortal\Frontend\WidgetContext::KEY] ?? null
+            );
+            self::assertTrue($capturedContext[\FChubCustomerPortal\Frontend\WidgetContext::KEY]->preview);
+        } finally {
+            unset($GLOBALS['fchub_cp_test_user_id']);
+        }
+    }
 }
