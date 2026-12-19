@@ -20,7 +20,7 @@ if (!class_exists('FCHub_GitHub_Updater')) {
 class FCHub_GitHub_Updater
 {
     private const GITHUB_REPO    = 'vcode-sh/fchub-plugins';
-    private const API_URL        = 'https://api.github.com/repos/vcode-sh/fchub-plugins/releases';
+    private const API_URL        = 'https://api.github.com/repos/vcode-sh/fchub-plugins/releases?per_page=100';
     private const TRANSIENT_KEY  = 'fchub_github_releases';
     private const CACHE_TTL      = 6 * HOUR_IN_SECONDS;
 
@@ -270,7 +270,7 @@ class FCHub_GitHub_Updater
             $tag = $release['tag_name'] ?? '';
 
             // Parse slash-tag: "fchub-p24/v1.0.2" → slug="fchub-p24", version="1.0.2"
-            if (!preg_match('#^([a-z0-9-]+)/v(\d+\.\d+\.\d+)$#', $tag, $m)) {
+            if (!preg_match('#^([a-z0-9-]+)/v(\d+\.\d+(?:\.\d+){0,2})$#', $tag, $m)) {
                 continue;
             }
 
@@ -345,6 +345,7 @@ class FCHub_GitHub_Updater
             return '<p>No changelog available.</p>';
         }
 
+        $md = str_replace(["\r\n", "\r"], "\n", $md);
         $html = esc_html($md);
 
         // Code blocks (```...```) — must come before line-level processing
@@ -363,7 +364,7 @@ class FCHub_GitHub_Updater
 
         // Unordered lists
         $html = preg_replace('/^[\-\*] (.+)$/m', '<li>$1</li>', $html);
-        $html = preg_replace('/(<li>.*<\/li>\n?)+/s', '<ul>$0</ul>', $html);
+        $html = preg_replace('/(?:<li>[^\n]*<\/li>\n?)+/', '<ul>$0</ul>', $html);
 
         // Links [text](url)
         $html = preg_replace('/\[([^\]]+)\]\(([^)]+)\)/', '<a href="$2">$1</a>', $html);
