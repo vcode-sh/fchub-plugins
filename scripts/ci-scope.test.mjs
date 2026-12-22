@@ -30,6 +30,7 @@ test('a CartShift change selects only its PHP and frontend package gates', () =>
     cartshift: 'true',
     memberships: 'false',
     portal_extender: 'false',
+    payment_plans: 'false',
   })
 })
 
@@ -40,6 +41,29 @@ test('a Memberships change selects its PHP, frontend, and WordPress.org package 
     cartshift: 'false',
     memberships: 'true',
     portal_extender: 'false',
+    payment_plans: 'false',
+  })
+})
+
+test('a Payment Plans change selects its PHP and frontend gates', () => {
+  assert.deepEqual(select(['plugins/fchub-payment-plans/frontend/src/main.ts']), {
+    php_plugins: '["fchub-payment-plans"]',
+    wporg_plugins: '[]',
+    cartshift: 'false',
+    memberships: 'false',
+    portal_extender: 'false',
+    payment_plans: 'true',
+  })
+})
+
+test('a Redsys change selects only its PHP gates', () => {
+  assert.deepEqual(select(['plugins/fchub-redsys/app/Bootstrap/Plugin.php']), {
+    php_plugins: '["fchub-redsys"]',
+    wporg_plugins: '[]',
+    cartshift: 'false',
+    memberships: 'false',
+    portal_extender: 'false',
+    payment_plans: 'false',
   })
 })
 
@@ -51,18 +75,20 @@ test('the shared build selects every distributable package without unrelated PHP
     cartshift: 'true',
     memberships: 'false',
     portal_extender: 'true',
+    payment_plans: 'true',
   })
 })
 
 test('workflow changes and manual runs select the complete maintained CI surface', () => {
   const expected = {
     php_plugins:
-      '["cartshift","fchub-fakturownia","fchub-memberships","fchub-multi-currency","fchub-p24","fchub-portal-extender","fchub-thank-you","fchub-wishlist"]',
+      '["cartshift","fchub-fakturownia","fchub-memberships","fchub-multi-currency","fchub-p24","fchub-payment-plans","fchub-portal-extender","fchub-redsys","fchub-thank-you","fchub-wishlist"]',
     wporg_plugins:
       '["fchub-fakturownia","fchub-memberships","fchub-multi-currency","fchub-p24","fchub-wishlist"]',
     cartshift: 'true',
     memberships: 'true',
     portal_extender: 'true',
+    payment_plans: 'true',
   }
 
   assert.deepEqual(select(['.github/workflows/ci.yml']), expected)
@@ -76,5 +102,6 @@ test('unowned paths do not start plugin runners', () => {
     cartshift: 'false',
     memberships: 'false',
     portal_extender: 'false',
+    payment_plans: 'false',
   })
 })

@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<ruleset name="FCHub Payment Plans PER-CS 3.0">
+    <description>PER-CS 3.0 aligned PHPCS ruleset for FCHub Payment Plans.</description>
+
+    <arg name="colors"/>
+    <arg name="extensions" value="php"/>
+
+    <!-- PHPCS 4 exits non-zero on warnings; long lines are reported, not fatal. -->
+    <config name="ignore_warnings_on_exit" value="1"/>
+
+    <file>app</file>
+    <file>fchub-payment-plans.php</file>
+    <file>tests</file>
+
+    <exclude-pattern>*/vendor/*</exclude-pattern>
+    <exclude-pattern>*/assets/*</exclude-pattern>
+    <exclude-pattern>*/tests/stubs/*</exclude-pattern>
+
+    <rule ref="PSR12">
+        <exclude name="PSR1.Files.SideEffects.FoundWithSymbols"/>
+    </rule>
+
+    <rule ref="Generic.PHP.RequireStrictTypes"/>
+
+    <rule ref="Generic.Files.LineLength">
+        <properties>
+            <property name="lineLimit" value="160"/>
+            <property name="absoluteLineLimit" value="0"/>
+        </properties>
+    </rule>
+</ruleset>
+

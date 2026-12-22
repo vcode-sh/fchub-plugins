@@ -1,0 +1,18 @@
+parameters:
+    level: 8
+    phpVersion: 80300
+    treatPhpDocTypesAsCertain: false
+    paths:
+        - app
+        - fchub-payment-plans.php
+    bootstrapFiles:
+        - tests/stubs/wp-stubs.php
+    scanFiles:
+        - tests/stubs/wp-stubs.php
+    excludePaths:
+        analyse:
+            - vendor/*
+            - tests/*
+    ignoreErrors:
+        - identifier: requireOnce.fileNotFound
+          reportUnmatched: false

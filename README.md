@@ -21,6 +21,8 @@ This whole thing runs on caffeine and spite. If any of these plugins saved you f
 | [fchub-memberships](plugins/fchub-memberships/) | A complete membership workspace: guided setup, protected content, member care, automation, integrations, and fewer mystery fires | FluentCart |
 | [fchub-multi-currency](plugins/fchub-multi-currency/) | Display-layer multi-currency with exchange rates. Not everyone lives in USD-land, shocking I know | FluentCart |
 | [fchub-portal-extender](plugins/fchub-portal-extender/) | Custom portal pages without writing PHP. For the "I'm not a developer" crowd, and fair enough | FluentCart |
+| [fchub-redsys](plugins/fchub-redsys/) | Redsys gateway with refunds and subscription renewals. Spanish banks were not going to integrate themselves | FluentCart |
+| [fchub-payment-plans](plugins/fchub-payment-plans/) | Deposit now, balance later, reminders in between. For things people want but would rather not pay for today | FluentCart |
 | [fchub-stream](plugins/fchub-stream/) | **Discontinued.** Video streaming via Cloudflare Stream & Bunny.net. Retained as-is, without support or updates | FluentCommunity |
 | [fchub-thank-you](plugins/fchub-thank-you/) | Per-product post-payment redirects. "Thank you for your order" is not a personality | FluentCart |
 | [fchub-wishlist](plugins/fchub-wishlist/) | Wishlists with guest sessions, portal support, FluentCRM automations. The basics, done properly | FluentCart |
@@ -68,7 +70,7 @@ FluentCart is genuinely great software with the ecosystem of a brand new SaaS th
 
 So I built all of it.
 
-**[Read the manifesto →](https://fchub.co/blog/fchub-manifesto)** if you want to understand why someone would write nine plugins for a platform most WordPress developers haven't heard of yet.
+**[Read the manifesto →](https://fchub.co/blog/fchub-manifesto)** if you want to understand why someone would write eleven plugins for a platform most WordPress developers haven't heard of yet.
 
 ---
 
@@ -102,6 +104,7 @@ cd plugins/fchub-p24 && composer install && ./vendor/bin/phpunit
 ```bash
 cd plugins/fchub-memberships && npm install && npm run dev
 cd plugins/fchub-portal-extender && npm install && npm run dev
+cd plugins/fchub-payment-plans/frontend && npm install && npm run build   # assets/admin/ is not committed
 ```
 
 **Docker:** Volume-mount plugins from this repo into a WordPress container. Edit file, refresh browser, see change. Revolutionary.

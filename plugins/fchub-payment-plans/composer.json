@@ -1,0 +1,40 @@
+{
+    "name": "fchub/payment-plans",
+    "description": "Deposit and scheduled balance payment plans for FluentCart.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": "^8.3"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "2.1.51",
+        "phpunit/phpunit": "^13.1",
+        "squizlabs/php_codesniffer": "^4.0.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "FChubPaymentPlans\\": "app/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "FChubPaymentPlans\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "scripts": {
+        "test": "phpunit",
+        "lint": "phpcs",
+        "lint:fix": "phpcbf",
+        "analyze": "phpstan analyse --memory-limit=512M",
+        "security:audit": "composer audit",
+        "check": [
+            "@lint",
+            "@analyze",
+            "@test",
+            "@security:audit"
+        ]
+    }
+}

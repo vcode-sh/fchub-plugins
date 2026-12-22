@@ -1,0 +1,22 @@
+parameters:
+    level: 8
+    phpVersion: 80300
+    treatPhpDocTypesAsCertain: false
+    paths:
+        - app
+        - fchub-redsys.php
+    bootstrapFiles:
+        - tests/stubs/wp-stubs.php
+    scanFiles:
+        - tests/stubs/wp-stubs.php
+        - lib/GitHubUpdater.php
+    stubFiles:
+        - tests/stubs/wp-stubs.php
+    excludePaths:
+        analyse:
+            - lib/*
+            - vendor/*
+            - tests/*
+    ignoreErrors:
+        - identifier: requireOnce.fileNotFound
+          reportUnmatched: false

@@ -1,0 +1,22 @@
+.git/
+.gitignore
+.distignore
+node_modules/
+vendor/
+tests/
+docs/
+# Anchored: assets/frontend/ is the shop-facing CSS and JS, and it ships.
+/frontend/
+.phpunit.cache/
+.phpunit.result.cache
+.phpcs-cache
+.phpstan.cache/
+composer.json
+composer.lock
+phpcs.xml
+phpstan.neon
+phpunit.xml
+phpunit.xml.dist
+*.md
+.DS_Store
+Thumbs.db

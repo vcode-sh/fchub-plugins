@@ -1,0 +1,254 @@
+.fchub-payment-plan-product-card {
+  --fchub-pp-text: var(--fct-single-product-primary-text-color, var(--fluent-cart-title-color, currentColor));
+  --fchub-pp-muted: var(--fct-single-product-secondary-text-color, var(--fluent-cart-text-color, color-mix(in srgb, var(--fchub-pp-text) 68%, transparent)));
+  --fchub-pp-border: var(--fct-single-product-border-color, var(--fluent-cart-border-outline, color-mix(in srgb, var(--fchub-pp-text) 20%, transparent)));
+  --fchub-pp-active: var(--fct-single-product-active-border-color, var(--fluent-cart-primary-color, var(--fchub-pp-text)));
+  --fchub-pp-surface: var(--fluent-cart-panel-bg, var(--wp--preset--color--base, transparent));
+  --fchub-pp-selected-bg: color-mix(in srgb, var(--fchub-pp-active) 7%, var(--fchub-pp-surface));
+  --fchub-pp-hover-bg: color-mix(in srgb, var(--fchub-pp-active) 3.5%, var(--fchub-pp-surface));
+  --fchub-pp-ring: color-mix(in srgb, var(--fchub-pp-active) 16%, transparent);
+
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0 0 4px;
+  color: var(--fchub-pp-text);
+  box-sizing: border-box;
+}
+
+.fchub-payment-plan-product-card[hidden],
+.fchub-payment-plan-product-card [hidden] {
+  display: none !important;
+}
+
+.fchub-pp-choices {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.fchub-pp-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1.5px solid var(--fchub-pp-border);
+  border-radius: 10px;
+  background: var(--fchub-pp-surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fchub-pp-option:hover {
+  border-color: color-mix(in srgb, var(--fchub-pp-active) 45%, var(--fchub-pp-border));
+  background: var(--fchub-pp-hover-bg);
+}
+
+.fchub-pp-option.is-selected {
+  border-color: var(--fchub-pp-active);
+  background: var(--fchub-pp-selected-bg);
+  box-shadow: 0 0 0 1px var(--fchub-pp-active);
+}
+
+.fchub-pp-option:has(.fchub-pp-option__input:focus-visible) {
+  outline: 2px solid var(--fchub-pp-active);
+  outline-offset: 2px;
+}
+
+.fchub-pp-option__input {
+  position: absolute;
+  inset: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fchub-pp-option__radio {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--fchub-pp-border);
+  background: var(--fchub-pp-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.fchub-pp-option__radio::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fchub-pp-active);
+  transform: scale(0);
+  transition: transform 0.14s ease;
+}
+
+.fchub-pp-option.is-selected .fchub-pp-option__radio {
+  border-color: var(--fchub-pp-active);
+}
+
+.fchub-pp-option.is-selected .fchub-pp-option__radio::after {
+  transform: scale(1);
+}
+
+.fchub-pp-option__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fchub-pp-option__title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--fchub-pp-text);
+}
+
+.fchub-pp-option__sub {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--fchub-pp-muted);
+}
+
+.fchub-pp-option__amount {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fchub-pp-option__amount strong {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--fchub-pp-text);
+}
+
+.fchub-pp-option__amount small {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--fchub-pp-muted);
+}
+
+.fchub-pp-solo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--fchub-pp-border);
+  border-radius: 10px;
+  background: var(--fchub-pp-selected-bg);
+}
+
+.fchub-pp-solo__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fchub-pp-solo__title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--fchub-pp-text);
+}
+
+.fchub-pp-solo__sub {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--fchub-pp-muted);
+}
+
+.fchub-pp-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--fchub-pp-border);
+  border-radius: 8px;
+  background: var(--fchub-pp-hover-bg);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--fchub-pp-muted);
+}
+
+.fchub-pp-notice__dot {
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--fchub-pp-active);
+  flex-shrink: 0;
+}
+
+.fchub-pp-disclosure {
+  margin: 8px 2px 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fchub-pp-muted);
+  transition: opacity 0.15s ease;
+}
+
+.fchub-pp-disclosure.is-inactive {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.fchub-pp-card-badge-wrap {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.fchub-pp-card-badge {
+  --fchub-pp-badge-text: var(--fct-product-card-price-color, var(--fluent-cart-primary-color, currentColor));
+  --fchub-pp-badge-surface: var(--fct-product-card-bg, var(--wp--preset--color--base, transparent));
+
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--fchub-pp-badge-text) 24%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--fchub-pp-badge-text) 9%, var(--fchub-pp-badge-surface));
+  color: var(--fchub-pp-badge-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+}
+
+@media (max-width: 480px) {
+  .fchub-pp-option {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 6px 10px;
+  }
+
+  .fchub-pp-option__radio {
+    margin-top: 2px;
+  }
+
+  .fchub-pp-option__amount {
+    grid-column: 2;
+    justify-items: start;
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    text-align: left;
+  }
+}

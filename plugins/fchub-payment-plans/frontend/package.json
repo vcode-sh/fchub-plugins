@@ -1,0 +1,34 @@
+{
+  "name": "fchub-payment-plans-admin",
+  "private": true,
+  "version": "1.1.1",
+  "type": "module",
+  "scripts": {
+    "lint": "biome lint src/ tests/",
+    "format": "biome format --write src/ tests/",
+    "check:style": "biome check src/ tests/",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json --pretty false",
+    "test": "vitest run",
+    "build": "vue-tsc --noEmit -p tsconfig.app.json --pretty false && vite build && vite build --config vite.spa.config.ts",
+    "audit": "npm audit --omit=optional",
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build && npm run audit"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "2.3.2",
+    "element-plus": "2.13.3",
+    "vue": "3.5.48",
+    "vue-router": "4.6.4"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.4.6",
+    "@types/node": "24.11.0",
+    "@vitejs/plugin-vue": "6.0.4",
+    "@vue/test-utils": "2.4.6",
+    "@vue/tsconfig": "0.8.1",
+    "jsdom": "30.0.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.5",
+    "vitest": "4.1.12",
+    "vue-tsc": "3.2.5"
+  }
+}

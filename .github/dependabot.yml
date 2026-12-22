@@ -95,6 +95,16 @@ updates:
           - '*'
 
   - package-ecosystem: npm
+    directory: /plugins/fchub-payment-plans/frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      all:
+        patterns:
+          - '*'
+
+  - package-ecosystem: npm
     directory: /plugins/fchub-thank-you/admin
     schedule:
       interval: monthly
@@ -120,6 +130,8 @@ updates:
       - /plugins/fchub-memberships
       - /plugins/fchub-multi-currency
       - /plugins/fchub-p24
+      - /plugins/fchub-payment-plans
+      - /plugins/fchub-redsys
       - /plugins/fchub-thank-you
       - /plugins/fchub-wishlist
     schedule:

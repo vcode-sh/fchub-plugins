@@ -44,7 +44,7 @@ test('CartShift CI verifies the distributable archive from public source', () =>
 test('CartShift release uses the standard public-source package path', () => {
   const publish = job(release, 'release')
 
-  assert.match(publish, /needs:\s*\[prepare,\s*wporg-gates\]/)
+  assert.match(publish, /needs:\s*\[prepare,\s*wporg-gates,\s*php-gates\]/)
   assert.match(publish, /if: needs\.prepare\.outputs\.is_wporg != 'true'/)
   assert.match(publish, /bash build\.sh "\$\{\{ needs\.prepare\.outputs\.slug \}\}"/)
   assert.doesNotMatch(publish, /cartshift-candidate-/)

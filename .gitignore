@@ -7,6 +7,10 @@ vendor/
 # Build output - memberships assets/dist/ IS tracked
 # (assets/dist/ is committed so plugin works without build step locally)
 
+# Build output - Payment Plans. Not tracked: build.sh regenerates it from
+# frontend/ for every ZIP. Run `npm run build` there to see the admin locally.
+/plugins/fchub-payment-plans/assets/admin/
+
 # IDE/OS
 .DS_Store
 Thumbs.db

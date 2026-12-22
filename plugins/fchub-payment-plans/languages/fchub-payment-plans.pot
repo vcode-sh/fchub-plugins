@@ -1,0 +1,1397 @@
+# Copyright (C) 2026 Vibe Code
+# This file is distributed under the GPLv2 or later.
+msgid ""
+msgstr ""
+"Project-Id-Version: FCHub - Payment Plans 1.1.1\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/fchub-payment-plans\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-22T23:18:58+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+
+#. Plugin Name of the plugin
+#: fchub-payment-plans.php
+msgid "FCHub - Payment Plans"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: fchub-payment-plans.php
+msgid "https://fchub.co/fchub-payment-plans"
+msgstr ""
+
+#. Description of the plugin
+#: fchub-payment-plans.php
+msgid "Deposit and scheduled balance payment plans for FluentCart."
+msgstr ""
+
+#. Author of the plugin
+#: fchub-payment-plans.php
+msgid "Vibe Code"
+msgstr ""
+
+#. Author URI of the plugin
+#: fchub-payment-plans.php
+msgid "https://x.com/vcode_sh"
+msgstr ""
+
+#: app/Bootstrap/Modules/AdminModule.php:32
+#: app/Bootstrap/Modules/AdminModule.php:33
+#: app/FluentCart/AdminTableViewsHooks.php:213
+#: app/FluentCart/CustomerPortalEndpoint.php:58
+#: app/FluentCart/CustomerPortalRenderer.php:38
+#: app/FluentCart/EmailNotificationsRegistry.php:60
+#: app/Support/AdminFallbackRenderer.php:11
+#: app/Support/AdminMenu.php:62
+msgid "Payment Plans"
+msgstr ""
+
+#: app/Bootstrap/Modules/FrontendProductModule.php:80
+msgid "View Options"
+msgstr ""
+
+#: app/Domain/AutomaticCollection/NativeRenewalTracker.php:76
+#: app/Domain/AutomaticCollection/NativeRenewalTracker.php:87
+#: app/Domain/AutomaticCollection/NativeRenewalTracker.php:102
+#: app/Domain/AutomaticCollection/NativeRenewalTracker.php:183
+#: app/Domain/AutomaticCollection/NativeRenewalTracker.php:193
+msgid "Automatic payment plan balance collected"
+msgstr ""
+
+#. translators: %d: payment plan schedule ID.
+#: app/Domain/AutomaticCollection/NativeRenewalTracker.php:79
+#, php-format
+msgid "Automatic renewal collected the remaining balance for schedule #%d."
+msgstr ""
+
+#. translators: 1: renewal order ID, 2: schedule ID.
+#: app/Domain/AutomaticCollection/NativeRenewalTracker.php:90
+#, php-format
+msgid "Automatic renewal order #%1$d settled schedule #%2$d."
+msgstr ""
+
+#. translators: %d: payment plan schedule ID.
+#: app/Domain/AutomaticCollection/NativeRenewalTracker.php:105
+#, php-format
+msgid "Schedule #%d completed via automatic renewal."
+msgstr ""
+
+#. translators: %d: payment plan schedule ID.
+#: app/Domain/AutomaticCollection/NativeRenewalTracker.php:186
+#, php-format
+msgid "Subscription completed at end of term for schedule #%d."
+msgstr ""
+
+#. translators: %d: payment plan schedule ID.
+#: app/Domain/AutomaticCollection/NativeRenewalTracker.php:196
+#, php-format
+msgid "Subscription completed payment plan schedule #%d."
+msgstr ""
+
+#. translators: 1: schedule ID, 2: next schedule status.
+#: app/Domain/AutomaticCollection/NativeRenewalTracker.php:272
+#, php-format
+msgid "Automatic balance collection stopped for schedule #%1$d; moved to %2$s."
+msgstr ""
+
+#: app/Domain/AutomaticCollection/NativeRenewalTracker.php:278
+#: app/Domain/AutomaticCollection/NativeRenewalTracker.php:286
+msgid "Automatic payment plan collection failed"
+msgstr ""
+
+#: app/Domain/Balance/BalanceCompletionService.php:79
+msgid "Payment plan balance paid"
+msgstr ""
+
+#. translators: %d: payment plan schedule ID.
+#: app/Domain/Balance/BalanceCompletionService.php:82
+#, php-format
+msgid "Remaining balance settled and schedule #%d completed."
+msgstr ""
+
+#: app/Domain/Balance/BalanceCompletionService.php:91
+msgid "Payment plan completed"
+msgstr ""
+
+#. translators: 1: balance order ID, 2: schedule ID.
+#: app/Domain/Balance/BalanceCompletionService.php:94
+#, php-format
+msgid "Remaining balance paid via order #%1$d; schedule #%2$d completed."
+msgstr ""
+
+#: app/Domain/Balance/BalanceCompletionService.php:137
+#: app/FluentCart/DepositScheduleHooks.php:367
+#: app/FluentCart/DepositScheduleHooks.php:376
+msgid "Payment plan subscription cancel failed"
+msgstr ""
+
+#: app/Domain/Balance/BalanceCompletionService.php:138
+msgid "The balance is already paid. Cancel this subscription at the payment gateway to avoid a second charge."
+msgstr ""
+
+#: app/Domain/Balance/BalanceCompletionService.php:211
+#: app/Domain/Balance/BalanceCompletionService.php:224
+msgid "Payment plan balance refunded"
+msgstr ""
+
+#. translators: 1: schedule ID, 2: next schedule status.
+#: app/Domain/Balance/BalanceCompletionService.php:214
+#, php-format
+msgid "Remaining-balance order refunded; schedule #%1$d status is now %2$s."
+msgstr ""
+
+#. translators: 1: refunded balance order ID, 2: schedule ID.
+#: app/Domain/Balance/BalanceCompletionService.php:227
+#, php-format
+msgid "Remaining-balance order #%1$d was refunded for schedule #%2$d."
+msgstr ""
+
+#: app/Domain/Balance/NativeBalancePaymentLinkGuard.php:91
+msgid "This payment plan was canceled. There is nothing left to pay."
+msgstr ""
+
+#: app/Domain/Balance/NativeBalancePaymentLinkGuard.php:95
+msgid "The remaining balance is already paid."
+msgstr ""
+
+#: app/Domain/Balance/NativeBalancePaymentLinkGuard.php:102
+msgid "This payment link has expired. Please contact the shop to pay the remaining balance."
+msgstr ""
+
+#: app/Domain/Balance/NativeBalancePaymentLinkGuard.php:211
+msgid "This balance belongs to a different account. Sign in with the account you used to order, or ask the shop to send you a new payment link."
+msgstr ""
+
+#: app/Domain/Balance/NativeBalancePaymentLinkGuard.php:221
+msgid "We could not confirm that this payment link is yours. Sign in to your account, or ask the shop to send you a new payment link."
+msgstr ""
+
+#: app/Domain/Checkout/CartProjection.php:114
+#: app/FluentCart/OrderWidgetRenderer.php:143
+#: app/FluentCart/OrderWidgetRenderer.php:211
+#: app/FluentCart/OrderWidgetRenderer.php:243
+msgid "Deposit"
+msgstr ""
+
+#. translators: 1: target label, 2: balance amount, 3: due date.
+#. translators: 1: product/order target, 2: remaining balance amount, 3: due date.
+#: app/Domain/Notification/ScheduleEmailService.php:177
+#: app/Views/emails/payment-link-ready.php:60
+#, php-format
+msgid "Your remaining balance of %2$s for %1$s is ready to pay. Payment is due by %3$s."
+msgstr ""
+
+#. translators: 1: target label, 2: balance amount.
+#. translators: 1: product/order target, 2: remaining balance amount.
+#: app/Domain/Notification/ScheduleEmailService.php:184
+#: app/Domain/Notification/ScheduleEmailService.php:933
+#: app/Views/emails/payment-link-ready.php:67
+#, php-format
+msgid "Your remaining balance of %2$s for %1$s is ready to pay."
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:190
+msgid "Your remaining balance is ready"
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:207
+#: app/Domain/Notification/ScheduleEmailService.php:791
+msgid "Your remaining balance is overdue"
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:208
+msgid "Upcoming balance payment reminder"
+msgstr ""
+
+#. translators: 1: target label, 2: remaining balance amount.
+#. translators: 1: target label, 2: balance amount.
+#. translators: 1: product/order target, 2: remaining balance amount.
+#: app/Domain/Notification/ScheduleEmailService.php:227
+#: app/Domain/Notification/ScheduleEmailService.php:858
+#: app/Views/emails/balance-paid.php:62
+#, php-format
+msgid "We have received your remaining balance payment of %2$s for %1$s. Your payment plan is now complete."
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:236
+#: app/Domain/Notification/ScheduleEmailService.php:270
+#: app/Domain/Notification/ScheduleEmailService.php:745
+#: app/FluentCart/OrderWidgetRenderer.php:48
+#: app/FluentCart/OrderWidgetRenderer.php:97
+#: app/FluentCart/OrderWidgetRenderer.php:141
+#: app/Views/emails/balance-overdue.php:60
+#: app/Views/emails/balance-paid.php:34
+#: app/Views/emails/balance-reminder.php:69
+#: app/Views/emails/payment-link-ready.php:34
+#: app/Views/emails/schedule-canceled.php:34
+msgid "Product"
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:239
+#: app/Domain/Notification/ScheduleEmailService.php:273
+#: app/Domain/Notification/ScheduleEmailService.php:752
+#: app/FluentCart/OrderWidgetRenderer.php:107
+#: app/FluentCart/OrderWidgetRenderer.php:308
+#: app/FluentCart/OrderWidgetRenderer.php:315
+#: app/Views/emails/balance-overdue.php:63
+#: app/Views/emails/balance-paid.php:37
+#: app/Views/emails/balance-reminder.php:72
+#: app/Views/emails/payment-link-ready.php:37
+#: app/Views/emails/schedule-canceled.php:37
+msgid "Original order"
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:241
+#: app/Views/emails/balance-paid.php:43
+msgid "Remaining balance paid"
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:242
+#: app/Domain/Notification/ScheduleEmailService.php:276
+#: app/FluentCart/CustomerPortalRenderer.php:56
+#: app/FluentCart/OrderWidgetRenderer.php:99
+#: app/FluentCart/OrderWidgetRenderer.php:142
+#: app/FluentCart/OrderWidgetRenderer.php:174
+#: app/Views/emails/balance-paid.php:46
+#: app/Views/emails/schedule-canceled.php:43
+msgid "Status"
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:245
+#: app/Domain/Notification/ScheduleEmailService.php:848
+#: app/FluentCart/EmailNotificationsRegistry.php:129
+msgid "Balance payment confirmed"
+msgstr ""
+
+#. translators: %s: target label.
+#. translators: %s: product/order target.
+#: app/Domain/Notification/ScheduleEmailService.php:262
+#: app/Domain/Notification/ScheduleEmailService.php:899
+#: app/Views/emails/schedule-canceled.php:62
+#, php-format
+msgid "Your payment plan schedule for %s has been canceled. No further balance payments will be collected for this schedule."
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:278
+#: app/Views/emails/schedule-canceled.php:46
+msgid "Reason"
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:282
+#: app/Domain/Notification/ScheduleEmailService.php:889
+#: app/FluentCart/DepositScheduleHooks.php:405
+#: app/FluentCart/DepositScheduleHooks.php:412
+#: app/FluentCart/EmailNotificationsRegistry.php:153
+msgid "Payment plan schedule canceled"
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:449
+#: app/FluentCart/CustomerDashboardHooks.php:330
+#: app/FluentCart/CustomerPortalEndpoint.php:291
+#: app/FluentCart/CustomerPortalEndpoint.php:321
+#: app/FluentCart/CustomerPortalRenderer.php:175
+#: app/FluentCart/GuestBalanceReceiptHooks.php:84
+#: app/FluentCart/GuestBalanceReceiptHooks.php:129
+#: app/FluentCart/OrderWidgetRenderer.php:92
+#: app/FluentCart/OrderWidgets.php:66
+#: app/FluentCart/OrderWidgets.php:167
+#: app/FluentCart/OrderWidgets.php:193
+#: app/FluentCart/OrderWidgets.php:209
+#: app/FluentCart/OrderWidgets.php:282
+#: app/FluentCart/PaymentPlanDisplay.php:170
+#: app/FluentCart/PaymentPlanDisplay.php:260
+#: app/FluentCart/PaymentPlanSmartCodes.php:235
+#: app/FluentCart/ProductPagePanelRenderer.php:165
+#: app/FluentCart/ProductPagePreviewBuilder.php:253
+#: app/Support/AdminFallbackRenderer.php:34
+msgid "Payment plan"
+msgstr ""
+
+#. translators: 1: formatted remaining balance, 2: localized due date.
+#. translators: 1: formatted balance amount, 2: formatted due date.
+#: app/Domain/Notification/ScheduleEmailService.php:454
+#: app/FluentCart/EmailNotificationsRegistry.php:273
+#: app/FluentCart/PaymentPlanSmartCodes.php:450
+#, php-format
+msgid "%1$s due %2$s"
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:725
+#: app/Views/emails/balance-overdue.php:119
+#: app/Views/emails/balance-reminder.php:131
+#: app/Views/emails/payment-link-ready.php:108
+msgid "If the button does not work, copy and open this link:"
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:764
+#: app/FluentCart/OrderEmailEntitlementsHooks.php:84
+#: app/FluentCart/OrderWidgetRenderer.php:57
+#: app/FluentCart/OrderWidgetRenderer.php:106
+#: app/FluentCart/OrderWidgetRenderer.php:145
+#: app/FluentCart/OrderWidgetRenderer.php:178
+#: app/FluentCart/PaymentPlanSmartCodes.php:136
+#: app/Views/emails/balance-overdue.php:69
+#: app/Views/emails/balance-reminder.php:78
+#: app/Views/emails/payment-link-ready.php:43
+msgid "Due date"
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:771
+#: app/Views/emails/balance-reminder.php:81
+msgid "Available on"
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:792
+msgid "Your remaining balance is coming up"
+msgstr ""
+
+#. translators: 1: product title, 2: original order reference.
+#: app/Domain/Notification/ScheduleEmailService.php:806
+#, php-format
+msgid "Pay the remaining balance for %1$s (%2$s)"
+msgstr ""
+
+#. translators: %s: source product title.
+#: app/Domain/Notification/ScheduleEmailService.php:815
+#, php-format
+msgid "Pay the remaining balance for %s"
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:820
+msgid "Pay your remaining balance"
+msgstr ""
+
+#. translators: 1: product title, 2: original order reference.
+#: app/Domain/Notification/ScheduleEmailService.php:834
+#, php-format
+msgid "Balance paid for %1$s (%2$s)"
+msgstr ""
+
+#. translators: %s: source product title.
+#: app/Domain/Notification/ScheduleEmailService.php:843
+#, php-format
+msgid "Balance paid for %s"
+msgstr ""
+
+#. translators: 1: product title, 2: original order reference.
+#: app/Domain/Notification/ScheduleEmailService.php:875
+#, php-format
+msgid "Payment plan canceled for %1$s (%2$s)"
+msgstr ""
+
+#. translators: %s: source product title.
+#: app/Domain/Notification/ScheduleEmailService.php:884
+#, php-format
+msgid "Payment plan canceled for %s"
+msgstr ""
+
+#. translators: %s: cancellation reason.
+#: app/Domain/Notification/ScheduleEmailService.php:906
+#, php-format
+msgid "Reason: %s"
+msgstr ""
+
+#. translators: 1: target label, 2: balance amount, 3: due date.
+#: app/Domain/Notification/ScheduleEmailService.php:926
+#, php-format
+msgid "Your remaining balance of %2$s for %1$s is ready to pay (due %3$s)."
+msgstr ""
+
+#. translators: %s: native FluentCart balance payment URL.
+#: app/Domain/Notification/ScheduleEmailService.php:940
+#: app/Domain/Notification/ScheduleEmailService.php:958
+#, php-format
+msgid "Pay it here: %s"
+msgstr ""
+
+#. translators: 1: target label, 2: balance amount, 3: due date, 4: localized day count (e.g. "3 days").
+#. translators: 1: product/order target, 2: remaining balance amount, 3: due date, 4: localized day count.
+#: app/Domain/Notification/ScheduleEmailService.php:983
+#: app/Views/emails/balance-overdue.php:44
+#, php-format
+msgid "The remaining balance for %1$s of %2$s was due on %3$s and is now %4$s overdue."
+msgstr ""
+
+#. translators: 1: target label, 2: balance amount, 3: due date, 4: localized day count (e.g. "3 days").
+#. translators: 1: product/order target, 2: remaining balance amount, 3: due date, 4: localized day count.
+#: app/Domain/Notification/ScheduleEmailService.php:993
+#: app/Views/emails/balance-reminder.php:45
+#, php-format
+msgid "The remaining balance for %1$s of %2$s is due on %3$s (in %4$s)."
+msgstr ""
+
+#. translators: %s: balance payment availability date.
+#: app/Domain/Notification/ScheduleEmailService.php:1003
+#: app/Views/emails/balance-reminder.php:62
+#, php-format
+msgid "This balance becomes payable on %s."
+msgstr ""
+
+#: app/Domain/Notification/ScheduleEmailService.php:1065
+#: app/Views/emails/balance-overdue.php:31
+#: app/Views/emails/balance-paid.php:30
+#: app/Views/emails/balance-reminder.php:32
+#: app/Views/emails/payment-link-ready.php:30
+#: app/Views/emails/schedule-canceled.php:30
+msgid "your original order"
+msgstr ""
+
+#: app/Domain/Schedule/ScheduleRecoveryService.php:97
+#: app/Domain/Schedule/ScheduleRecoveryService.php:108
+msgid "Payment plan canceled by admin"
+msgstr ""
+
+#. translators: %d: payment plan schedule ID.
+#: app/Domain/Schedule/ScheduleRecoveryService.php:100
+#: app/Domain/Schedule/ScheduleRecoveryService.php:111
+#, php-format
+msgid "Schedule #%d was canceled by an administrator."
+msgstr ""
+
+#: app/Domain/Schedule/ScheduleRecoveryService.php:172
+msgid "Payment plan marked paid by admin"
+msgstr ""
+
+#. translators: %d: payment plan schedule ID.
+#: app/Domain/Schedule/ScheduleRecoveryService.php:175
+#, php-format
+msgid "Remaining balance for schedule #%d was marked paid manually."
+msgstr ""
+
+#: app/Domain/Schedule/ScheduleRecoveryService.php:236
+msgid "Payment plan due date rescheduled"
+msgstr ""
+
+#. translators: 1: schedule ID, 2: new due date.
+#: app/Domain/Schedule/ScheduleRecoveryService.php:239
+#, php-format
+msgid "Schedule #%1$d rescheduled to %2$s."
+msgstr ""
+
+#: app/Domain/Schedule/ScheduleRecoveryService.php:265
+msgid "Payment plan balance link generated"
+msgstr ""
+
+#. translators: 1: schedule ID, 2: balance order ID.
+#: app/Domain/Schedule/ScheduleRecoveryService.php:268
+#, php-format
+msgid "Remaining-balance payment link prepared for schedule #%1$d (order #%2$d)."
+msgstr ""
+
+#: app/Domain/Schedule/ScheduleRecoveryService.php:386
+msgid "The payment link for this schedule has expired. Set a new due date to make it work again."
+msgstr ""
+
+#: app/FluentCart/AdminTableViewsHooks.php:52
+#: app/FluentCart/PaymentPlanSmartCodes.php:128
+#: app/Support/AdminMenu.php:39
+msgid "Payment Plan"
+msgstr ""
+
+#: app/FluentCart/AdminTableViewsHooks.php:56
+msgid "Payment Plan Order"
+msgstr ""
+
+#: app/FluentCart/AdminTableViewsHooks.php:61
+msgid "Yes"
+msgstr ""
+
+#: app/FluentCart/AdminTableViewsHooks.php:62
+msgid "No"
+msgstr ""
+
+#: app/FluentCart/AdminTableViewsHooks.php:196
+msgid "Payment Plan Orders"
+msgstr ""
+
+#: app/FluentCart/AdminTableViewsHooks.php:197
+msgid "Orders linked to a payment plan schedule."
+msgstr ""
+
+#: app/FluentCart/AdminTableViewsHooks.php:214
+msgid "Products with an enabled payment plan."
+msgstr ""
+
+#. translators: %s: payment plan balance due date.
+#. translators: %s: scheduled due date.
+#. translators: %s: scheduled payment due date.
+#: app/FluentCart/CheckoutLineItemDisplayHooks.php:67
+#: app/FluentCart/CustomerDashboardHooks.php:163
+#: app/FluentCart/PaymentPlanDisplay.php:57
+#, php-format
+msgid "Due %s"
+msgstr ""
+
+#: app/FluentCart/CheckoutLineItemDisplayHooks.php:97
+msgid "Due today"
+msgstr ""
+
+#: app/FluentCart/CheckoutProjectionHooks.php:243
+#: app/FluentCart/CheckoutProjectionHooks.php:292
+msgid "Coupons cannot be applied to payment-plan orders."
+msgstr ""
+
+#: app/FluentCart/CheckoutProjectionHooks.php:299
+msgid "Payment plan quote changed. Refresh checkout and try again."
+msgstr ""
+
+#: app/FluentCart/CheckoutProjectionHooks.php:309
+msgid "Please confirm your consent to automatic balance collection before completing checkout."
+msgstr ""
+
+#: app/FluentCart/CheckoutProjectionHooks.php:709
+msgid "The selected payment method does not support automatic balance collection. Please choose another payment method."
+msgstr ""
+
+#: app/FluentCart/CheckoutProjectionHooks.php:713
+msgid "The balance due date for this payment plan is outside the supported window for automatic collection."
+msgstr ""
+
+#: app/FluentCart/CheckoutProjectionHooks.php:717
+msgid "This payment plan is no longer available because the balance due date has already passed."
+msgstr ""
+
+#: app/FluentCart/CheckoutProjectionHooks.php:721
+msgid "Only one payment-plan product can be checked out at a time. Please purchase them in separate orders."
+msgstr ""
+
+#: app/FluentCart/CheckoutProjectionHooks.php:725
+msgid "Payment-plan products cannot be combined with other items in the same order."
+msgstr ""
+
+#: app/FluentCart/CheckoutProjectionHooks.php:729
+msgid "Payment plans are not supported on subscription products."
+msgstr ""
+
+#: app/FluentCart/CheckoutProjectionHooks.php:733
+msgid "This payment plan configuration is not valid for the current product price. Please contact the store owner."
+msgstr ""
+
+#: app/FluentCart/CheckoutProjectionHooks.php:737
+msgid "This payment plan cannot be used with the selected payment method."
+msgstr ""
+
+#: app/FluentCart/CustomerDashboardHooks.php:179
+#: app/FluentCart/CustomerPortalRenderer.php:211
+msgid "Pay now"
+msgstr ""
+
+#: app/FluentCart/CustomerDashboardHooks.php:187
+msgid "View all payment plans"
+msgstr ""
+
+#: app/FluentCart/CustomerDashboardHooks.php:191
+#: app/FluentCart/OrderWidgets.php:113
+msgid "Payment plans"
+msgstr ""
+
+#: app/FluentCart/CustomerDashboardHooks.php:193
+msgid "Upcoming payment plan balances"
+msgstr ""
+
+#. translators: %s: formatted remaining balance amount.
+#: app/FluentCart/CustomerDashboardHooks.php:221
+#, php-format
+msgid "This subscription collected the scheduled remaining balance of %s for your payment plan."
+msgstr ""
+
+#. translators: 1: formatted remaining balance amount, 2: localized due date.
+#: app/FluentCart/CustomerDashboardHooks.php:227
+#, php-format
+msgid "This subscription collects the scheduled remaining balance of %1$s due on %2$s."
+msgstr ""
+
+#. translators: %s: formatted remaining balance amount.
+#: app/FluentCart/CustomerDashboardHooks.php:234
+#, php-format
+msgid "This subscription collects the scheduled remaining balance of %s for your payment plan."
+msgstr ""
+
+#: app/FluentCart/CustomerDashboardHooks.php:240
+#: app/FluentCart/GuestBalanceReceiptHooks.php:100
+#: app/FluentCart/GuestBalanceReceiptHooks.php:139
+msgid "View payment plans"
+msgstr ""
+
+#: app/FluentCart/CustomerDashboardHooks.php:244
+msgid "Payment plan schedule"
+msgstr ""
+
+#: app/FluentCart/CustomerPortalEndpoint.php:78
+msgid "Sign in to view payment plans"
+msgstr ""
+
+#: app/FluentCart/CustomerPortalEndpoint.php:79
+msgid "Your payment plan purchases will appear here after you sign in."
+msgstr ""
+
+#: app/FluentCart/CustomerPortalEndpoint.php:88
+msgid "No payment plans yet"
+msgstr ""
+
+#: app/FluentCart/CustomerPortalEndpoint.php:89
+msgid "Your payment plan purchases will appear here after checkout."
+msgstr ""
+
+#: app/FluentCart/CustomerPortalEndpoint.php:178
+#: app/FluentCart/CustomerPortalEndpoint.php:225
+#: app/FluentCart/OrderWidgets.php:158
+#: app/FluentCart/PaymentPlanDisplay.php:34
+#: app/FluentCart/SchedulePresentationResolver.php:377
+msgid "No upcoming payment"
+msgstr ""
+
+#: app/FluentCart/CustomerPortalEndpoint.php:215
+#: app/FluentCart/CustomerPortalEndpoint.php:249
+#: app/FluentCart/OrderEmailEntitlementsHooks.php:81
+#: app/FluentCart/PaymentPlanSmartCodes.php:134
+#: app/Views/emails/balance-paid.php:40
+msgid "Deposit paid"
+msgstr ""
+
+#: app/FluentCart/CustomerPortalEndpoint.php:216
+msgid "Paid in full"
+msgstr ""
+
+#. translators: %s: original order invoice reference.
+#: app/FluentCart/CustomerPortalEndpoint.php:308
+#, php-format
+msgid "Balance for %s"
+msgstr ""
+
+#: app/FluentCart/CustomerPortalEndpoint.php:357
+#: app/FluentCart/OrderEmailEntitlementsHooks.php:70
+#: app/FluentCart/OrderWidgets.php:159
+#: app/FluentCart/OrderWidgets.php:298
+#: app/FluentCart/PaymentPlanDisplay.php:235
+#: app/FluentCart/SchedulePresentationResolver.php:463
+msgid "Not scheduled"
+msgstr ""
+
+#. translators: %s: payment method title.
+#: app/FluentCart/CustomerPortalEndpoint.php:411
+#, php-format
+msgid "Paid via %s"
+msgstr ""
+
+#: app/FluentCart/CustomerPortalRenderer.php:52
+#: app/FluentCart/OrderWidgetRenderer.php:137
+msgid "Customer payment plans"
+msgstr ""
+
+#: app/FluentCart/CustomerPortalRenderer.php:54
+msgid "#"
+msgstr ""
+
+#: app/FluentCart/CustomerPortalRenderer.php:55
+msgid "Items"
+msgstr ""
+
+#: app/FluentCart/CustomerPortalRenderer.php:57
+msgid "Amount"
+msgstr ""
+
+#: app/FluentCart/CustomerPortalRenderer.php:58
+#: app/FluentCart/OrderWidgetRenderer.php:212
+msgid "Due"
+msgstr ""
+
+#. translators: %s: invoice or payment plan label.
+#: app/FluentCart/CustomerPortalRenderer.php:171
+#, php-format
+msgid "Payment plan summary for %s"
+msgstr ""
+
+#: app/FluentCart/DashboardStatsHooks.php:61
+msgid "Pending Balances"
+msgstr ""
+
+#: app/FluentCart/DashboardStatsHooks.php:86
+msgid "1 payment plan schedule needs attention (overdue, failed, or awaiting manual payment)."
+msgstr ""
+
+#. translators: %d: number of schedules needing attention.
+#: app/FluentCart/DashboardStatsHooks.php:89
+#, php-format
+msgid "%d payment plan schedules need attention (overdue, failed, or awaiting manual payment)."
+msgstr ""
+
+#: app/FluentCart/DashboardStatsHooks.php:99
+msgid "Review schedules"
+msgstr ""
+
+#: app/FluentCart/DepositScheduleHooks.php:160
+msgid "Payment plan schedule created"
+msgstr ""
+
+#. translators: %d: payment plan schedule ID.
+#: app/FluentCart/DepositScheduleHooks.php:163
+#, php-format
+msgid "Deposit paid and payment plan schedule #%d created."
+msgstr ""
+
+#: app/FluentCart/DepositScheduleHooks.php:226
+#: app/FluentCart/DepositScheduleHooks.php:232
+msgid "Payment plan switched to manual balance link"
+msgstr ""
+
+#: app/FluentCart/DepositScheduleHooks.php:227
+msgid "Gateway activated the subscription without automatic renewal credentials."
+msgstr ""
+
+#: app/FluentCart/DepositScheduleHooks.php:233
+msgid "Automatic renewal credentials unavailable; manual balance link enabled."
+msgstr ""
+
+#: app/FluentCart/DepositScheduleHooks.php:250
+msgid "Linked to payment plan schedule"
+msgstr ""
+
+#. translators: %d: payment plan schedule ID.
+#: app/FluentCart/DepositScheduleHooks.php:253
+#, php-format
+msgid "Subscription linked to payment plan schedule #%d for automatic balance collection."
+msgstr ""
+
+#: app/FluentCart/DepositScheduleHooks.php:368
+msgid "Deposit was canceled/refunded, but the linked gateway subscription could not be canceled automatically. Cancel it at the gateway."
+msgstr ""
+
+#: app/FluentCart/DepositScheduleHooks.php:377
+msgid "Remote cancellation failed after deposit cancellation/refund. Manual intervention required."
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:66
+msgid "Balance payment link ready"
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:67
+msgid "Sent to the customer when their remaining balance payment link is ready to pay."
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:73
+msgid "Your remaining balance payment link is ready."
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:76
+msgid "Pay the remaining balance for {{payment_plan.product_title}} ({{payment_plan.order_ref}})"
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:87
+msgid "Upcoming balance reminder"
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:88
+msgid "Sent to the customer ahead of their scheduled remaining balance due date."
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:94
+msgid "A friendly reminder that your remaining balance is coming up."
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:97
+msgid "Reminder: remaining balance due {{payment_plan.due_date}}"
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:108
+msgid "Overdue balance notice"
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:109
+msgid "Sent to the customer when their remaining balance is past its due date."
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:115
+msgid "Your remaining balance is past due. Pay now to keep your booking on track."
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:118
+msgid "Overdue: remaining balance for {{payment_plan.product_title}}"
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:130
+msgid "Sent to the customer when their remaining balance payment is confirmed and the payment plan is complete."
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:139
+msgid "Your remaining balance has been paid and your payment plan is complete."
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:142
+msgid "Balance paid for {{payment_plan.product_title}} ({{payment_plan.order_ref}})"
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:154
+msgid "Sent to the customer when their payment plan schedule is canceled before the remaining balance is paid."
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:163
+msgid "Your payment plan schedule has been canceled."
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:166
+msgid "Payment plan canceled for {{payment_plan.product_title}} ({{payment_plan.order_ref}})"
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:235
+msgid "Deposit order canceled before balance completion."
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:253
+#: app/FluentCart/EmailNotificationsRegistry.php:262
+msgid "Deposit Plan"
+msgstr ""
+
+#: app/FluentCart/EmailNotificationsRegistry.php:321
+msgid "Customer"
+msgstr ""
+
+#. translators: 1: remaining balance amount, 2: scheduled collection date.
+#: app/FluentCart/GuestBalanceReceiptHooks.php:114
+#, php-format
+msgid "Balance of %1$s will be collected automatically on %2$s."
+msgstr ""
+
+#. translators: %s: remaining balance amount.
+#: app/FluentCart/GuestBalanceReceiptHooks.php:120
+#, php-format
+msgid "Balance of %s will be collected automatically on the scheduled date."
+msgstr ""
+
+#. translators: 1: remaining balance amount, 2: product or order reference, 3: due date.
+#: app/FluentCart/GuestBalanceReceiptHooks.php:158
+#, php-format
+msgid "The remaining balance of %1$s for %2$s is ready to pay now (due %3$s)."
+msgstr ""
+
+#. translators: 1: remaining balance amount, 2: product or order reference.
+#: app/FluentCart/GuestBalanceReceiptHooks.php:168
+#, php-format
+msgid "The remaining balance of %1$s for %2$s is ready to pay now."
+msgstr ""
+
+#. translators: 1: remaining balance amount, 2: due date.
+#: app/FluentCart/GuestBalanceReceiptHooks.php:177
+#, php-format
+msgid "Your remaining balance of %1$s is ready to pay now (due %2$s)."
+msgstr ""
+
+#. translators: %s: remaining balance amount.
+#: app/FluentCart/GuestBalanceReceiptHooks.php:185
+#, php-format
+msgid "Your remaining balance of %s is ready to pay now."
+msgstr ""
+
+#: app/FluentCart/GuestBalanceReceiptHooks.php:197
+msgid "the scheduled date"
+msgstr ""
+
+#. translators: 1: remaining balance amount, 2: product or order reference, 3: availability date.
+#: app/FluentCart/GuestBalanceReceiptHooks.php:202
+#, php-format
+msgid "The remaining balance of %1$s for %2$s is already prepared. It becomes payable on %3$s."
+msgstr ""
+
+#. translators: 1: remaining balance amount, 2: availability date.
+#: app/FluentCart/GuestBalanceReceiptHooks.php:211
+#, php-format
+msgid "Your remaining balance of %1$s is already prepared. It becomes payable on %2$s."
+msgstr ""
+
+#. translators: 1: source product title, 2: source order reference.
+#: app/FluentCart/GuestBalanceReceiptHooks.php:222
+#, php-format
+msgid "%1$s from %2$s"
+msgstr ""
+
+#: app/FluentCart/NativeBalancePaymentHooks.php:58
+msgid "Payment plan balance checkout blocked"
+msgstr ""
+
+#: app/FluentCart/OrderEmailEntitlementsHooks.php:83
+#: app/FluentCart/OrderWidgetRenderer.php:177
+#: app/FluentCart/PaymentPlanDisplay.php:176
+#: app/FluentCart/PaymentPlanSmartCodes.php:135
+#: app/Views/emails/balance-overdue.php:66
+#: app/Views/emails/balance-reminder.php:75
+#: app/Views/emails/payment-link-ready.php:40
+#: app/Views/emails/schedule-canceled.php:40
+msgid "Remaining balance"
+msgstr ""
+
+#: app/FluentCart/OrderEmailEntitlementsHooks.php:85
+#: app/FluentCart/PaymentPlanSmartCodes.php:138
+msgid "Collection method"
+msgstr ""
+
+#: app/FluentCart/OrderEmailEntitlementsHooks.php:102
+msgid "Payment Plan Schedule"
+msgstr ""
+
+#: app/FluentCart/OrderEmailEntitlementsHooks.php:194
+msgid "View payment plan"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:43
+#: app/FluentCart/OrderWidgetRenderer.php:171
+msgid "Payment plan status"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:50
+#: app/FluentCart/PaymentPlanSmartCodes.php:137
+msgid "Schedule status"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:56
+#: app/FluentCart/OrderWidgetRenderer.php:105
+msgid "Upcoming payment"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:59
+#: app/FluentCart/OrderWidgetRenderer.php:108
+#: app/FluentCart/OrderWidgetRenderer.php:213
+msgid "Collection"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:61
+msgid "Order role"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:86
+msgid "Payment plan details"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:144
+msgid "Remaining"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:146
+msgid "Links"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:181
+#: app/FluentCart/PaymentPlanDisplay.php:167
+msgid "Deposit order"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:188
+#: app/FluentCart/OrderWidgetRenderer.php:239
+#: app/FluentCart/OrderWidgetRenderer.php:272
+msgid "Schedule"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:204
+msgid "Set up a payment plan →"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:209
+msgid "Product payment plan summary"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:217
+msgid "Configure payment plan"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:247
+msgid "Balance"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:282
+msgid "Schedule ID"
+msgstr ""
+
+#: app/FluentCart/OrderWidgetRenderer.php:297
+msgid "Balance order"
+msgstr ""
+
+#: app/FluentCart/OrderWidgets.php:67
+msgid "Deposit and scheduled balance"
+msgstr ""
+
+#: app/FluentCart/OrderWidgets.php:105
+msgid "1 payment plan schedule"
+msgstr ""
+
+#. translators: %d: number of payment plan schedules.
+#: app/FluentCart/OrderWidgets.php:108
+#, php-format
+msgid "%d payment plan schedules"
+msgstr ""
+
+#: app/FluentCart/OrderWidgets.php:168
+msgid "Collects scheduled payment plan balance"
+msgstr ""
+
+#: app/FluentCart/OrderWidgets.php:194
+msgid "Not enabled"
+msgstr ""
+
+#: app/FluentCart/OrderWidgets.php:210
+msgid "Enabled for this product"
+msgstr ""
+
+#. translators: %d: number of days before event.
+#: app/FluentCart/OrderWidgets.php:311
+#, php-format
+msgid "%d days before event"
+msgstr ""
+
+#. translators: %d: number of days after purchase.
+#: app/FluentCart/OrderWidgets.php:319
+#, php-format
+msgid "%d days after purchase"
+msgstr ""
+
+#: app/FluentCart/OrderWidgets.php:328
+msgid "Fixed date"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:152
+msgid "Automatic payment scheduled"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:153
+msgid "Due now"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:154
+msgid "Overdue"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:155
+msgid "Retry scheduled"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:156
+msgid "Failed"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:157
+msgid "Canceled"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:158
+msgid "Expired"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:159
+msgid "Processing"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:160
+msgid "Scheduled"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:169
+msgid "Automatic balance payment"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:181
+msgid "Remaining balance scheduled"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:186
+msgid "Ready to pay"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:191
+msgid "Balance paid"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:196
+#: app/Views/emails/balance-overdue.php:112
+#: app/Views/emails/balance-reminder.php:124
+#: app/Views/emails/payment-link-ready.php:101
+msgid "Pay remaining balance"
+msgstr ""
+
+#. translators: %s: balance payment availability date.
+#: app/FluentCart/PaymentPlanDisplay.php:204
+#, php-format
+msgid "Available on %s"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:207
+msgid "Available later"
+msgstr ""
+
+#. translators: %s: source order fallback reference.
+#: app/FluentCart/PaymentPlanDisplay.php:220
+#, php-format
+msgid "From %s"
+msgstr ""
+
+#. translators: %s: source order reference.
+#: app/FluentCart/PaymentPlanDisplay.php:227
+#, php-format
+msgid "From order %s"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:239
+msgid "Manual payment link"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:247
+msgid "Automatic collection"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanDisplay.php:250
+msgid "Scheduled collection"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanSmartCodes.php:131
+#: app/Support/AdminFallbackRenderer.php:35
+msgid "Plan label"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanSmartCodes.php:132
+msgid "Product name"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanSmartCodes.php:133
+msgid "Original order reference"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanSmartCodes.php:139
+msgid "Balance payment URL"
+msgstr ""
+
+#: app/FluentCart/PaymentPlanSmartCodes.php:140
+msgid "Schedule summary"
+msgstr ""
+
+#: app/FluentCart/ProductPagePanelRenderer.php:44
+msgid "One-time payment, no later balance"
+msgstr ""
+
+#: app/FluentCart/ProductPagePanelRenderer.php:45
+msgid "Payment option"
+msgstr ""
+
+#: app/FluentCart/ProductPagePanelRenderer.php:47
+msgid "Pay in full"
+msgstr ""
+
+#: app/FluentCart/ProductPagePanelRenderer.php:48
+msgid "today"
+msgstr ""
+
+#. translators: %s: full price label.
+#: app/FluentCart/ProductPagePanelRenderer.php:75
+#: app/FluentCart/ProductPagePanelRenderer.php:269
+#, php-format
+msgid "Full payment required today (%s) — the balance due date has passed."
+msgstr ""
+
+#: app/FluentCart/ProductPagePanelRenderer.php:173
+msgid "Pay with deposit"
+msgstr ""
+
+#. translators: 1: remaining balance amount, 2: due date.
+#: app/FluentCart/ProductPagePanelRenderer.php:189
+#, php-format
+msgid "%1$s remaining due %2$s"
+msgstr ""
+
+#. translators: %s: remaining balance amount.
+#: app/FluentCart/ProductPagePanelRenderer.php:196
+#, php-format
+msgid "%s remaining due later"
+msgstr ""
+
+#. translators: %s: deposit amount.
+#: app/FluentCart/ProductPagePanelRenderer.php:202
+#, php-format
+msgid "%s due today"
+msgstr ""
+
+#: app/FluentCart/ProductPagePanelRenderer.php:215
+msgid "Charged automatically"
+msgstr ""
+
+#: app/FluentCart/ProductPagePanelRenderer.php:219
+msgid "Auto-charged when supported"
+msgstr ""
+
+#. translators: 1: deposit amount, 2: balance amount, 3: due date.
+#: app/FluentCart/ProductPagePreviewBuilder.php:269
+#, php-format
+msgid "Pay %1$s today, %2$s due %3$s."
+msgstr ""
+
+#. translators: 1: deposit amount, 2: balance amount.
+#: app/FluentCart/ProductPagePreviewBuilder.php:276
+#, php-format
+msgid "Pay %1$s today, %2$s due later."
+msgstr ""
+
+#. translators: %s: full product amount.
+#: app/FluentCart/ProductPagePreviewBuilder.php:282
+#, php-format
+msgid "One-time payment of %s today."
+msgstr ""
+
+#. translators: %d: order ID.
+#: app/FluentCart/SchedulePresentationResolver.php:298
+#, php-format
+msgid "Order #%d"
+msgstr ""
+
+#. translators: %s: formatted minimum deposit amount.
+#. translators: %s: formatted deposit amount.
+#: app/FluentCart/ShopCardBadgeHooks.php:129
+#: app/FluentCart/ShopCardBadgeHooks.php:153
+#, php-format
+msgid "Deposit from %s"
+msgstr ""
+
+#. translators: %d: deposit percentage.
+#: app/FluentCart/ShopCardBadgeHooks.php:137
+#, php-format
+msgid "%d%% deposit available"
+msgstr ""
+
+#: app/Http/Controllers/ScheduleController.php:148
+msgid "Payment link cannot be created for this schedule."
+msgstr ""
+
+#: app/Http/Controllers/ScheduleController.php:175
+msgid "Schedule is terminal, invalid, or missing."
+msgstr ""
+
+#: app/Http/Permissions/AdminRestPermission.php:16
+#: app/Support/AdminPageRenderer.php:18
+msgid "You do not have permission to manage payment plans."
+msgstr ""
+
+#: app/Http/Permissions/AdminRestPermission.php:24
+msgid "A valid admin REST nonce is required."
+msgstr ""
+
+#: app/Http/Responses/RestResponseFactory.php:29
+msgid "The payment plan settings could not be saved. The form is being difficult, naturally."
+msgstr ""
+
+#: app/Http/Responses/RestResponseFactory.php:41
+msgid "Payment plan storage is not available yet."
+msgstr ""
+
+#: app/Http/Responses/RestResponseFactory.php:52
+msgid "Payment plan schedule was not found."
+msgstr ""
+
+#: app/Http/RestRouteRegistrar.php:61
+msgid "Collection mode to preview against each FluentCart gateway."
+msgstr ""
+
+#: app/Http/RestRouteRegistrar.php:92
+#: app/Http/RestRouteRegistrar.php:167
+msgid "FluentCart product ID."
+msgstr ""
+
+#: app/Http/RestRouteRegistrar.php:99
+#: app/Http/RestRouteRegistrar.php:115
+msgid "FluentCart variation ID."
+msgstr ""
+
+#: app/Http/RestRouteRegistrar.php:183
+msgid "Payment plan schedule UUID."
+msgstr ""
+
+#: app/Support/AdminFallbackRenderer.php:12
+msgid "The built admin app is missing, so the reliable old fallback form is doing the job instead."
+msgstr ""
+
+#: app/Support/AdminFallbackRenderer.php:31
+msgid "Product ID"
+msgstr ""
+
+#: app/Support/AdminFallbackRenderer.php:36
+msgid "Due rule"
+msgstr ""
+
+#: app/Support/AdminFallbackRenderer.php:37
+msgid "Due rule value"
+msgstr ""
+
+#: app/Support/AdminFallbackRenderer.php:40
+msgid "Deposit type"
+msgstr ""
+
+#: app/Support/AdminFallbackRenderer.php:43
+msgid "Deposit amount"
+msgstr ""
+
+#: app/Support/AdminFallbackRenderer.php:44
+msgid "Deposit percent"
+msgstr ""
+
+#: app/Support/AdminFallbackRenderer.php:45
+msgid "Collection mode"
+msgstr ""
+
+#: app/Support/AdminFallbackRenderer.php:46
+msgid "Customer consent text"
+msgstr ""
+
+#: app/Support/AdminFallbackRenderer.php:47
+msgid "Checkout disclosure"
+msgstr ""
+
+#: app/Support/AdminFallbackRenderer.php:51
+msgid "Save payment plan"
+msgstr ""
+
+#: app/Support/AdminFallbackRenderer.php:52
+msgid "Reload"
+msgstr ""
+
+#: app/Support/AdminPageRenderer.php:34
+msgid "Payment Plans needs JavaScript for the admin app. If that is unwelcome theatre today, rebuild the assets or use the fallback form."
+msgstr ""
+
+#. translators: 1: product/order target, 2: remaining balance amount, 3: due date.
+#: app/Views/emails/balance-overdue.php:52
+#, php-format
+msgid "The remaining balance for %1$s of %2$s was due on %3$s and is now overdue."
+msgstr ""
+
+#. translators: %s: customer name.
+#: app/Views/emails/balance-overdue.php:77
+#: app/Views/emails/balance-paid.php:54
+#: app/Views/emails/balance-reminder.php:89
+#: app/Views/emails/payment-link-ready.php:51
+#: app/Views/emails/schedule-canceled.php:54
+#, php-format
+msgid "Hello %s,"
+msgstr ""
+
+#: app/Views/emails/balance-overdue.php:80
+#: app/Views/emails/balance-paid.php:57
+#: app/Views/emails/balance-reminder.php:92
+#: app/Views/emails/payment-link-ready.php:54
+#: app/Views/emails/schedule-canceled.php:57
+msgid "Hello,"
+msgstr ""
+
+#. translators: 1: product/order target, 2: remaining balance amount, 3: due date.
+#: app/Views/emails/balance-reminder.php:53
+#, php-format
+msgid "The remaining balance for %1$s of %2$s is due on %3$s."
+msgstr ""
+
+#: fchub-payment-plans.php:41
+msgid "FCHub - Payment Plans requires PHP 8.3 or newer."
+msgstr ""
+
+#. translators: %d: number of days in reminder and overdue emails.
+#: app/Domain/Notification/ScheduleEmailService.php
+#: app/Views/emails/balance-overdue.php
+#: app/Views/emails/balance-reminder.php
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] ""
+msgstr[1] ""

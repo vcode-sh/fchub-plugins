@@ -161,7 +161,7 @@ test('The repository contract job checks the catalogue, plugin metadata, and doc
   assert.match(contract, /node --test tests\/repository\/fchub-catalog\.test\.mjs/)
   assert.match(
     contract,
-    /node --test tests\/repository\/plugin-dependency-locks\.test\.mjs tests\/repository\/plugin-version-contract\.test\.mjs/,
+    /node --test tests\/repository\/plugin-dependency-locks\.test\.mjs tests\/repository\/plugin-version-contract\.test\.mjs tests\/repository\/plugin-package-contract\.test\.mjs/,
   )
   assert.match(contract, /node scripts\/sync-fchub-catalog\.mjs --check/)
   assert.match(contract, /node scripts\/check-fchub-docs\.mjs/)
@@ -180,6 +180,7 @@ test('CI re-includes the discontinued Stream metadata guarded by repository cont
   const contractPaths = [
     'tests/repository/plugin-dependency-locks.test.mjs',
     'tests/repository/plugin-version-contract.test.mjs',
+    'tests/repository/plugin-package-contract.test.mjs',
   ]
 
   for (const event of ['push', 'pull_request']) {
@@ -198,6 +199,57 @@ test('CI re-includes the discontinued Stream metadata guarded by repository cont
       assert.ok(filters.includes(required), `${event} must react to ${required}`)
     }
   }
+})
+
+test('Payment Plans runs its own frontend checks before its archive is built', () => {
+  const frontend = job(ci, 'vite-build-payment-plans')
+  const names = steps(frontend).map((entry) => entry.name)
+
+  assert.match(frontend, /if: needs\.changes\.outputs\.payment_plans == 'true'/)
+  assert.match(frontend, /working-directory: plugins\/fchub-payment-plans\/frontend/)
+  assert.match(step(frontend, 'Lint'), /npm run lint/)
+  assert.match(step(frontend, 'Check types'), /npm run typecheck/)
+  assert.match(step(frontend, 'Run JavaScript tests'), /npm test/)
+  assert.match(step(frontend, 'Build the distributable archive'), /bash build\.sh fchub-payment-plans/)
+  assert.ok(names.indexOf('Run JavaScript tests') < names.indexOf('Build the distributable archive'))
+})
+
+test('Redsys and Payment Plans tags pass their PHP suites before publication', () => {
+  const gates = job(release, 'php-gates')
+  const publish = job(release, 'release')
+
+  for (const slug of ['fchub-redsys', 'fchub-payment-plans']) {
+    assert.match(release, new RegExp(`- '${slug}/v\\*'`), `${slug} tags must trigger a release`)
+    assert.ok(value(gates, 'if').includes(`"${slug}"`), `${slug} must be gated`)
+  }
+
+  assert.match(gates, /php_version: \['8\.4', '8\.5'\]/)
+  for (const command of [
+    'composer validate --strict',
+    'composer install',
+    'composer audit --locked',
+    './vendor/bin/phpunit',
+    'composer check',
+  ]) {
+    assert.ok(gates.includes(command), `PHP gates must run ${command}`)
+  }
+
+  assert.match(publish, /needs\.php-gates\.result == 'success' \|\|\s+needs\.php-gates\.result == 'skipped'/)
+  assert.match(
+    step(job(release, 'prepare'), 'Check runtime versions and package contents'),
+    /plugin-version-contract\.test\.mjs tests\/repository\/plugin-package-contract\.test\.mjs/,
+  )
+})
+
+test('Every release downloads and compares what it published', () => {
+  const publishSteps = steps(job(release, 'release'))
+  const at = (name) => publishSteps.findIndex((entry) => entry.name === name)
+  const verify = step(job(release, 'release'), 'Verify the published archive')
+
+  assert.ok(at('Verify the published archive') > at('Create GitHub Release'))
+  assert.match(verify, /gh release download/)
+  assert.match(verify, /cmp /)
+  assert.match(verify, /sha256sum -c/)
 })
 
 test('Docs CI watches the FCHub sources its own checks read', () => {

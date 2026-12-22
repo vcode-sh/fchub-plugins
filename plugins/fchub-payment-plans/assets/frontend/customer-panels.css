@@ -1,0 +1,674 @@
+.fchub-payment-plans-route .fct-customer-dashboard-table {
+  overflow-x: auto;
+  border: 1px solid var(--fct-customer-dashboard-border-color, #d6dae1);
+  border-radius: 8px;
+  background: var(--fct-customer-dashboard-card-bg, #fff);
+}
+
+.fchub-payment-plans-route .order-content-only-mobile {
+  display: none;
+}
+
+.fchub-payment-plans-table__desktop {
+  width: 100% !important;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.fchub-payment-plans-table__desktop thead th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--fct-customer-dashboard-divider-color, #eaecf0);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--fct-customer-dashboard-text-color, #565865);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.fchub-payment-plans-table__desktop tbody td {
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--fct-customer-dashboard-text-color, #565865);
+  vertical-align: top;
+  border-bottom: 1px solid var(--fct-customer-dashboard-divider-color, #eaecf0);
+}
+
+.fchub-payment-plans-table__desktop thead th:first-child,
+.fchub-payment-plans-table__desktop tbody td:first-child {
+  padding-left: 20px;
+}
+
+.fchub-payment-plans-table__desktop thead th:last-child,
+.fchub-payment-plans-table__desktop tbody td:last-child {
+  padding-right: 20px;
+}
+
+.fchub-payment-plans-table__desktop tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.fchub-payment-plans-table__cell--order {
+  white-space: nowrap;
+}
+
+.fchub-payment-plans-table__cell--items {
+  min-width: 180px;
+}
+
+.fchub-payment-plans-table__cell--status {
+  white-space: nowrap;
+}
+
+.fchub-payment-plans-table__cell--amount {
+  white-space: nowrap;
+}
+
+.fchub-payment-plans-table__cell--due {
+  min-width: 140px;
+}
+
+.fchub-payment-plans-table__due-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.fchub-payment-plans-route .link {
+  color: var(--fct-customer-dashboard-title-color, #2f3448) !important;
+  text-decoration: none !important;
+}
+
+.fchub-payment-plans-route .link:hover {
+  text-decoration: underline !important;
+}
+
+.fchub-payment-plans-table__cell .invoice-id-date {
+  display: grid;
+  gap: 4px;
+}
+
+.fchub-payment-plans-table__cell .fct-customer-orders-items {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.fchub-payment-plans-route .fct-customer-orders-items-title {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.fchub-payment-plans-route .fct-customer-orders-items-sub-title {
+  display: block;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--fct-customer-dashboard-sub-title-color, #758195);
+}
+
+.fchub-payment-plans-route .invoice-id-date .text,
+.fchub-payment-plans-route .fchub-payment-plans-table__cell .text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fct-customer-dashboard-sub-title-color, #758195);
+}
+
+.fchub-payment-plans-table__cell--amount .text {
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--fct-customer-dashboard-title-color, #2f3448);
+}
+
+.fchub-payment-plans-table .badge,
+.fchub-payment-plan-mobile-row__footer .badge {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--fct-badge-radius, 9999px);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.fchub-payment-plans-route .badge.info {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.fchub-payment-plans-route .badge.success {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.fchub-payment-plans-route .badge.warning {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.fchub-payment-plans-route .badge.danger {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.fchub-pp-pay-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--fct-btn-radius, 6px);
+  background: var(--fct-customer-dashboard-btn-bg-color, var(--fct-btn-bg-color, #253241));
+  color: var(--fct-customer-dashboard-btn-text-color, var(--fct-btn-text-color, #ffffff)) !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none !important;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, opacity 0.16s ease;
+}
+
+.fchub-pp-pay-btn:hover,
+.fchub-pp-pay-btn:focus-visible {
+  background: var(--fct-customer-dashboard-btn-hover-bg-color, var(--fct-btn-hover-bg-color, #111827));
+  color: var(--fct-customer-dashboard-btn-hover-text-color, var(--fct-btn-hover-text-color, #ffffff)) !important;
+}
+
+.fchub-payment-plan-mobile-row {
+  padding: 12px;
+  border-bottom: 1px solid var(--fct-customer-dashboard-divider-color, #eaecf0);
+}
+
+.fchub-payment-plan-mobile-row:last-child {
+  border-bottom: 0;
+}
+
+.fchub-payment-plan-mobile-row .item-body {
+  display: grid;
+  gap: 8px;
+}
+
+.fchub-payment-plan-mobile-row__footer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fchub-payment-plan-mobile-row__actions {
+  margin-top: 4px;
+}
+
+.fchub-payment-plan-mobile-row__amount {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--fct-customer-dashboard-title-color, #2f3448);
+}
+
+.fchub-payment-plan-mobile-row__due {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--fct-customer-dashboard-text-color, #565865);
+}
+
+.fchub-payment-plan-mobile-row .fct-customer-orders-items-title {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.fchub-payment-plan-account-panel,
+.fchub-payment-plan-receipt-card {
+  margin-top: 20px;
+  box-sizing: border-box;
+}
+
+.fchub-payment-plan-order-widget {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  background: transparent;
+}
+
+.fchub-payment-plan-account-panel__header {
+  gap: 16px;
+}
+
+.fchub-payment-plan-account-panel__header-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--fct-customer-dashboard-text-color, #565865);
+  text-align: right;
+}
+
+.fchub-payment-plan-receipt-card {
+  padding: var(--fct-container-padding-y, 20px) var(--fct-container-padding-x, 20px);
+  border: 1px solid var(--fct-border-color, #e5e7eb);
+  border-radius: var(--fct-container-radius, 10px);
+  background: var(--fct-card-bg-color, #ffffff);
+  color: var(--fct-primary-text-color, #111827);
+}
+
+.fchub-payment-plan-receipt-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 10px;
+}
+
+.fchub-payment-plan-receipt-card__title-group {
+  display: grid;
+  gap: 4px;
+}
+
+.fchub-payment-plan-receipt-card__eyebrow {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fct-secondary-text-color, #6b7280);
+}
+
+.fchub-payment-plan-receipt-card h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--fct-primary-text-color, #111827);
+}
+
+.fchub-payment-plan-receipt-card__amount {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--fct-primary-text-color, #111827);
+}
+
+.fchub-payment-plan-receipt-card__copy,
+.fchub-payment-plan-receipt-card__actions {
+  margin: 0;
+}
+
+.fchub-payment-plan-receipt-card__copy {
+  font-size: 14px;
+  color: var(--fct-secondary-text-color, #4b5563);
+  line-height: 1.6;
+}
+
+.fchub-payment-plan-receipt-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
+}
+
+.fchub-payment-plan-receipt-card__portal-link {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--fct-primary-text-color, #253241);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fchub-payment-plan-receipt-card__portal-link:hover {
+  opacity: 0.8;
+}
+
+.fchub-payment-plan-account-panel__list,
+.fchub-payment-plan-order-widget__list {
+  margin: 0;
+  padding: 0;
+}
+
+.fchub-payment-plan-account-panel__list .fchub-payment-plan-order-widget__row,
+.fchub-payment-plan-order-widget__list .fchub-payment-plan-order-widget__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  align-items: center;
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--fct-customer-dashboard-divider-color, #eaecf0);
+}
+
+.fchub-payment-plan-account-panel__list .fchub-payment-plan-order-widget__row:first-child,
+.fchub-payment-plan-order-widget__list .fchub-payment-plan-order-widget__row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.fchub-payment-plan-account-panel__list .fchub-payment-plan-order-widget__row:last-child,
+.fchub-payment-plan-order-widget__list .fchub-payment-plan-order-widget__row:last-child {
+  padding-bottom: 0;
+}
+
+.fchub-payment-plan-account-panel__list dt,
+.fchub-payment-plan-order-widget__list dt {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--fct-customer-dashboard-text-color, #565865);
+}
+
+.fchub-payment-plan-account-panel__list dd,
+.fchub-payment-plan-order-widget__list dd {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--fct-customer-dashboard-title-color, #2f3448);
+  text-align: right;
+}
+
+.fchub-pp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.fchub-pp-badge--info {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.fchub-pp-badge--success {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.fchub-pp-badge--warning {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.fchub-pp-badge--danger {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.fchub-pp-link {
+  color: var(--el-color-primary, #2563eb);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.fchub-pp-link:hover,
+.fchub-pp-link:focus-visible {
+  text-decoration: underline;
+}
+
+.fchub-payment-plan-account-panel__actions {
+  margin-top: 18px;
+}
+
+.fchub-payment-plan-account-panel__pay {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: var(--fct-btn-radius, 8px);
+  background: var(--fct-thank-you-btn-bg-color, var(--fct-customer-dashboard-btn-bg-color, var(--fct-btn-bg-color, #253241)));
+  color: var(--fct-thank-you-btn-text-color, var(--fct-customer-dashboard-btn-text-color, var(--fct-btn-text-color, #ffffff))) !important;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none !important;
+  transition: background-color 0.16s ease, opacity 0.16s ease;
+}
+
+.fchub-payment-plan-account-panel__pay:hover,
+.fchub-payment-plan-account-panel__pay:focus-visible {
+  background: var(--fct-thank-you-btn-hover-bg-color, var(--fct-customer-dashboard-btn-hover-bg-color, var(--fct-btn-hover-bg-color, #111827)));
+  color: var(--fct-thank-you-btn-hover-text-color, var(--fct-customer-dashboard-btn-hover-text-color, var(--fct-btn-hover-text-color, #ffffff))) !important;
+}
+
+body.fluent_theme_dark .fchub-payment-plan-order-widget__list .fchub-payment-plan-order-widget__row {
+  border-top-color: var(--el-border-color, #363637);
+}
+
+body.fluent_theme_dark .fchub-payment-plan-order-widget__list dt {
+  color: var(--el-text-color-secondary, #a3a6ad);
+}
+
+body.fluent_theme_dark .fchub-payment-plan-order-widget__list dd {
+  color: var(--el-text-color-primary, #e5eaf3);
+}
+
+body.fluent_theme_dark .fchub-pp-link {
+  color: var(--el-color-primary-light-3, #66b1ff);
+}
+
+body.fluent_theme_dark .fchub-pp-badge--info {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+}
+
+body.fluent_theme_dark .fchub-pp-badge--success {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+body.fluent_theme_dark .fchub-pp-badge--warning {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+
+body.fluent_theme_dark .fchub-pp-badge--danger {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+
+.fchub-pp-dashboard-callout {
+  margin-top: 20px;
+  border: 1px solid var(--fct-customer-dashboard-border-color, #d6dae1);
+  border-radius: 8px;
+  background: var(--fct-customer-dashboard-card-bg, #ffffff);
+  overflow: hidden;
+}
+
+.fchub-pp-dashboard-callout__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--fct-customer-dashboard-divider-color, #eaecf0);
+}
+
+.fchub-pp-dashboard-callout__heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--fct-customer-dashboard-title-color, #2f3448);
+}
+
+.fchub-pp-dashboard-callout__all {
+  font-size: 13px;
+}
+
+.fchub-pp-dashboard-callout__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fchub-pp-dashboard-callout__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-top: 1px solid var(--fct-customer-dashboard-divider-color, #eaecf0);
+}
+
+.fchub-pp-dashboard-callout__item:first-child {
+  border-top: 0;
+}
+
+.fchub-pp-dashboard-callout__info {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fchub-pp-dashboard-callout__title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--fct-customer-dashboard-title-color, #2f3448);
+}
+
+.fchub-pp-dashboard-callout__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fchub-pp-dashboard-callout__due {
+  font-size: 13px;
+  color: var(--fct-customer-dashboard-sub-title-color, #758195);
+}
+
+.fchub-pp-dashboard-callout__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.fchub-pp-dashboard-callout__amount {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--fct-customer-dashboard-title-color, #2f3448);
+  white-space: nowrap;
+}
+
+.fchub-pp-subscription-note {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--fct-customer-dashboard-border-color, #d6dae1);
+  border-radius: 8px;
+  background: var(--fct-customer-dashboard-card-bg, #f9fafb);
+}
+
+.fchub-pp-subscription-note__title {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+  color: var(--fct-customer-dashboard-title-color, #2f3448);
+}
+
+.fchub-pp-subscription-note__body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--fct-customer-dashboard-text-color, #565865);
+}
+
+.fchub-pp-admin-table-wrap {
+  overflow-x: auto;
+}
+
+.fchub-pp-admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.fchub-pp-admin-table th,
+.fchub-pp-admin-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--el-border-color-lighter, #ebeef5);
+  white-space: nowrap;
+}
+
+.fchub-pp-admin-table th {
+  font-weight: 600;
+  color: var(--el-text-color-secondary, #606266);
+}
+
+.fchub-pp-admin-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.fchub-pp-product-widget__actions {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--el-border-color-lighter, #ebeef5);
+}
+
+body.fluent_theme_dark .fchub-pp-admin-table th,
+body.fluent_theme_dark .fchub-pp-admin-table td,
+body.fluent_theme_dark .fchub-pp-product-widget__actions {
+  border-color: var(--el-border-color, #363637);
+}
+
+body.fluent_theme_dark .fchub-pp-admin-table th {
+  color: var(--el-text-color-secondary, #a3a6ad);
+}
+
+body.fluent_theme_dark .fchub-pp-admin-table td {
+  color: var(--el-text-color-primary, #e5eaf3);
+}
+
+@container fct_customer_profile (max-width: 806px) {
+  .fchub-payment-plans-route .order-content-only-mobile {
+    display: block;
+  }
+
+  .fchub-payment-plans-table__desktop {
+    display: none;
+  }
+
+  .fchub-payment-plan-mobile-row {
+    padding: 16px;
+  }
+
+  .fchub-payment-plan-receipt-card {
+    padding: 16px;
+  }
+
+  .fchub-payment-plan-receipt-card__header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .fchub-payment-plan-account-panel__header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .fchub-payment-plan-account-panel__header-note,
+  .fchub-payment-plan-account-panel__list dd,
+  .fchub-payment-plan-order-widget__list dd {
+    text-align: left;
+  }
+
+  .fchub-payment-plan-account-panel__list .fchub-payment-plan-order-widget__row,
+  .fchub-payment-plan-order-widget__list .fchub-payment-plan-order-widget__row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

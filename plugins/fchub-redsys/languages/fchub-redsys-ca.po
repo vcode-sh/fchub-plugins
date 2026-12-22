@@ -1,0 +1,934 @@
+# Copyright (C) 2026 Vibe Code
+# This file is distributed under the GPLv2 or later.
+msgid ""
+msgstr ""
+"Project-Id-Version: FCHub - Redsys 1.0.2\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/fchub-redsys\n"
+"Last-Translator: Vibe Code\n"
+"Language-Team: Catalan\n"
+"Language: ca\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-22T23:18:58+00:00\n"
+"PO-Revision-Date: 2026-12-22 23:18+0000\n"
+"X-Generator: WP-CLI 2.12.0\n"
+
+#. Plugin Name of the plugin
+#: fchub-redsys.php
+msgid "FCHub - Redsys"
+msgstr "FCHub - Redsys"
+
+#. Plugin URI of the plugin
+#: fchub-redsys.php
+msgid "https://fchub.co"
+msgstr "https://fchub.co"
+
+#. Description of the plugin
+#: fchub-redsys.php
+msgid "Redsys payment gateway for FluentCart."
+msgstr "Passarel·la de pagament Redsys per a FluentCart."
+
+#. Author of the plugin
+#: fchub-redsys.php
+msgid "Vibe Code"
+msgstr "Vibe Code"
+
+#. Author URI of the plugin
+#: fchub-redsys.php
+msgid "https://x.com/vcode_sh"
+msgstr "https://x.com/vcode_sh"
+
+#: app/Gateway/RedsysBrowserReturnController.php:155
+msgid "Your Redsys payment was cancelled or declined. You can try again or choose another payment method."
+msgstr "El pagament amb Redsys s'ha cancel·lat o denegat. Pots tornar-ho a provar o triar un altre mètode de pagament."
+
+#: app/Gateway/RedsysBrowserReturnRecovery.php:53
+#: app/Gateway/RedsysBrowserReturnRecovery.php:63
+msgid "Redsys browser return fallback failed"
+msgstr "El retorn alternatiu del navegador des de Redsys ha fallat"
+
+#: app/Gateway/RedsysCheckoutConfigurationValidator.php:19
+#: app/Subscription/RedsysRecurringScaffoldGuard.php:21
+msgid "Redsys payment is not activated."
+msgstr "El pagament amb Redsys no està activat."
+
+#: app/Gateway/RedsysCheckoutConfigurationValidator.php:24
+msgid "Redsys merchant code is required."
+msgstr "Cal el codi de comerç de Redsys."
+
+#: app/Gateway/RedsysCheckoutConfigurationValidator.php:29
+msgid "Redsys terminal is required."
+msgstr "Cal el terminal de Redsys."
+
+#: app/Gateway/RedsysCheckoutConfigurationValidator.php:34
+msgid "Redsys signature key is required."
+msgstr "Cal la clau de signatura de Redsys."
+
+#: app/Gateway/RedsysCheckoutMerchantPayloadBuilder.php:109
+msgid "Redsys requires a positive payment amount."
+msgstr "Redsys necessita un import superior a zero."
+
+#: app/Gateway/RedsysCheckoutMerchantPayloadBuilder.php:115
+msgid "Payment amount exceeds Redsys maximum transaction limit."
+msgstr "L'import supera el límit màxim per operació de Redsys."
+
+#: app/Gateway/RedsysCheckoutNoticeHooks.php:135
+msgid "You can try Redsys again or choose another payment method below."
+msgstr "Pots tornar a provar amb Redsys o triar un altre mètode de pagament aquí sota."
+
+#. translators: %s: ISO currency code.
+#: app/Gateway/RedsysCheckoutService.php:147
+#: app/Gateway/RedsysGateway.php:316
+#, php-format
+msgid "Redsys does not support the %s currency."
+msgstr "Redsys no admet la moneda %s."
+
+#: app/Gateway/RedsysCheckoutService.php:159
+msgid "Redsys requires a positive payment amount. Free orders cannot be paid through Redsys."
+msgstr "Redsys necessita un import superior a zero. Les comandes gratuïtes no es poden pagar amb Redsys."
+
+#: app/Gateway/RedsysGateway.php:159
+#, php-format
+msgid "Selected payment method %s is not active!"
+msgstr "El mètode de pagament triat, %s, no està actiu."
+
+#: app/Gateway/RedsysGateway.php:171
+#: app/Gateway/RedsysGatewayPaymentStarter.php:102
+msgid "Redsys cannot process a zero-amount payment. Please choose another payment method."
+msgstr "Redsys no pot processar un pagament d'import zero. Tria un altre mètode de pagament."
+
+#: app/Gateway/RedsysGateway.php:190
+#, php-format
+msgid "Redsys %s credentials are incomplete. Please configure merchant code, terminal, and signature key in settings."
+msgstr "Les credencials de Redsys (%s) estan incompletes. Omple el codi de comerç, el terminal i la clau de signatura a la configuració."
+
+#: app/Gateway/RedsysGateway.php:241
+msgid "Place Order"
+msgstr "Fes la comanda"
+
+#: app/Gateway/RedsysGateway.php:284
+#: app/Subscription/RedsysRecurringScaffoldGuard.php:26
+msgid "Redsys recurring payments are not enabled."
+msgstr "Els pagaments recurrents de Redsys no estan activats."
+
+#: app/Gateway/RedsysGateway.php:296
+msgid "Missing order, transaction, or subscription for Redsys renewal charge."
+msgstr "Falta la comanda, la transacció o la subscripció per al cobrament de renovació amb Redsys."
+
+#: app/Gateway/RedsysGateway.php:304
+msgid "This Redsys renewal transaction has already succeeded."
+msgstr "Aquesta renovació de Redsys ja s'ha cobrat correctament."
+
+#: app/Gateway/RedsysGateway.php:327
+msgid "Redsys requires a positive renewal amount."
+msgstr "Redsys necessita un import de renovació superior a zero."
+
+#: app/Gateway/RedsysGateway.php:356
+msgid "No stored Redsys card token (COF) is available for this subscription."
+msgstr "No hi ha cap referència de targeta (COF) de Redsys desada per a aquesta subscripció."
+
+#: app/Gateway/RedsysGateway.php:383
+msgid "A Redsys renewal charge for this subscription is already in progress."
+msgstr "Ja hi ha un cobrament de renovació de Redsys en curs per a aquesta subscripció."
+
+#: app/Gateway/RedsysGateway.php:393
+msgid "This Redsys renewal attempt was already submitted and must be reviewed before retrying."
+msgstr "Aquest intent de renovació de Redsys ja s'ha enviat i cal revisar-lo abans de repetir-lo."
+
+#: app/Gateway/RedsysGateway.php:408
+#, php-format
+msgid "Redsys renewal outcome is unknown (%s). Verify the transaction in Redsys before retrying."
+msgstr "No se sap el resultat de la renovació de Redsys (%s). Comprova la transacció a Redsys abans de repetir-la."
+
+#: app/Gateway/RedsysGateway.php:484
+#: app/Gateway/RedsysGateway.php:496
+msgid "Redsys callback rejected"
+msgstr "Notificació de Redsys rebutjada"
+
+#: app/Gateway/RedsysGateway.php:566
+msgid "Redsys hosted checkout is ready."
+msgstr "La pàgina de pagament de Redsys està a punt."
+
+#: app/Gateway/RedsysGateway.php:747
+msgid "Your payment method will be saved securely and charged automatically on each renewal date. You can update or replace it any time from your account."
+msgstr "El teu mètode de pagament es desarà de manera segura i s'hi farà el càrrec automàticament en cada data de renovació. El pots actualitzar o canviar quan vulguis des del teu compte."
+
+#: app/Gateway/RedsysGatewayCheckoutFieldSection.php:20
+msgid "Checkout settings intro"
+msgstr "Introducció a la configuració del pagament"
+
+#: app/Gateway/RedsysGatewayCheckoutFieldSection.php:25
+msgid "Enable Redsys refunds"
+msgstr "Activa els reemborsaments de Redsys"
+
+#: app/Gateway/RedsysGatewayCheckoutFieldSection.php:28
+msgid "Enable this only when the Redsys terminal supports refunds and you want FluentCart to send them."
+msgstr "Activa-ho només si el terminal de Redsys permet devolucions i vols que FluentCart les enviï."
+
+#: app/Gateway/RedsysGatewayCheckoutFieldSection.php:35
+msgid "Prepare recurring payments"
+msgstr "Prepara els pagaments recurrents"
+
+#: app/Gateway/RedsysGatewayCheckoutFieldSection.php:50
+msgid "Yes"
+msgstr "Sí"
+
+#: app/Gateway/RedsysGatewayCheckoutFieldSection.php:54
+msgid "No"
+msgstr "No"
+
+#: app/Gateway/RedsysGatewayCheckoutFieldSection.php:62
+msgid "Enable only when the Redsys terminal supports COF/MIT recurring charges."
+msgstr "Activa-ho només si el terminal de Redsys permet cobraments recurrents COF/MIT."
+
+#: app/Gateway/RedsysGatewayCheckoutFieldSection.php:64
+msgid "FluentCart will schedule merchant-initiated renewals from the original payment context."
+msgstr "FluentCart programarà les renovacions iniciades pel comerç a partir del pagament original."
+
+#: app/Gateway/RedsysGatewayCheckoutFieldSection.php:71
+msgid "These options control what customers see at checkout and which Redsys features FluentCart is allowed to use."
+msgstr "Aquestes opcions controlen què veuen els clients en pagar i quines funcions de Redsys pot fer servir FluentCart."
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:28
+msgid "Live credentials"
+msgstr "Credencials reals"
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:34
+msgid "Test credentials"
+msgstr "Credencials de prova"
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:52
+msgid "Environment guide"
+msgstr "Guia de l'entorn"
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:56
+msgid "Merchant code (FUC)"
+msgstr "Codi de comerç (FUC)"
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:58
+msgid "The Redsys FUC for this environment. Use the exact value from your terminal setup."
+msgstr "El FUC de Redsys d'aquest entorn. Fes servir el valor exacte de la configuració del terminal."
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:61
+msgid "Terminal"
+msgstr "Terminal"
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:63
+msgid "Terminal number for this environment. Redsys expects an exact match here."
+msgstr "Número de terminal d'aquest entorn. Redsys exigeix que coincideixi exactament."
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:66
+msgid "Signature key"
+msgstr "Clau de signatura"
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:68
+msgid "Shared secret used to sign redirects, callbacks, and REST refunds for this environment."
+msgstr "Clau secreta compartida que signa les redireccions, les notificacions i les devolucions REST d'aquest entorn."
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:109
+msgid "Live"
+msgstr "Real"
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:109
+msgid "Test"
+msgstr "Prova"
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:116
+msgid "This is the active environment right now."
+msgstr "Aquest és l'entorn actiu ara mateix."
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:117
+msgid "Stored here for when FluentCart switches store mode."
+msgstr "Es desa aquí per quan FluentCart canviï el mode de la botiga."
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:119
+msgid "Fill in the three values below exactly as Redsys gave them to you for this environment."
+msgstr "Omple els tres valors de sota exactament com te'ls ha donat Redsys per a aquest entorn."
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:130
+msgid "Your live Redsys FUC"
+msgstr "El teu FUC real de Redsys"
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:131
+msgid "Your test Redsys FUC"
+msgstr "El teu FUC de prova de Redsys"
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:133
+msgid "Your live terminal number"
+msgstr "El teu número de terminal real"
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:134
+msgid "Your test terminal number"
+msgstr "El teu número de terminal de prova"
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:136
+msgid "Your live Redsys signature key"
+msgstr "La teva clau de signatura real de Redsys"
+
+#: app/Gateway/RedsysGatewayCredentialFieldSection.php:137
+msgid "Your test Redsys signature key"
+msgstr "La teva clau de signatura de prova de Redsys"
+
+#: app/Gateway/RedsysGatewayMetadata.php:38
+#: app/Gateway/RedsysGatewayMetadata.php:42
+#: app/Gateway/RedsysGatewayMetadata.php:44
+msgid "Redsys"
+msgstr "Redsys"
+
+#: app/Gateway/RedsysGatewayMetadata.php:47
+msgid "Pay through Redsys hosted checkout with MIT subscription renewals."
+msgstr "Paga a la pàgina segura de Redsys, amb renovacions de subscripció MIT."
+
+#: app/Gateway/RedsysGatewayMetadata.php:49
+msgid "Pay through Redsys hosted checkout."
+msgstr "Paga a la pàgina segura de Redsys."
+
+#: app/Gateway/RedsysGatewayNoticeFieldSection.php:24
+msgid "Store Mode notice"
+msgstr "Avís del mode de la botiga"
+
+#: app/Gateway/RedsysGatewayNoticeFieldSection.php:41
+msgid "Advanced diagnostics"
+msgstr "Diagnòstic avançat"
+
+#. translators: %s: current FluentCart store mode, for example live or test.
+#: app/Gateway/RedsysGatewayNoticeFieldSection.php:62
+#, php-format
+msgid "FluentCart is currently in %s mode. Fill in the matching Redsys credentials below."
+msgstr "FluentCart està en mode %s. Omple aquí sota les credencials de Redsys corresponents."
+
+#: app/Gateway/RedsysGatewayNoticeFieldSection.php:82
+msgid "Use these details when checking callbacks, endpoints, or sandbox responses."
+msgstr "Fes servir aquestes dades per comprovar notificacions, adreces o respostes de l'entorn de proves."
+
+#: app/Gateway/RedsysGatewayNoticeFieldSection.php:86
+msgid "Current mode"
+msgstr "Mode actual"
+
+#: app/Gateway/RedsysGatewayNoticeFieldSection.php:88
+msgid "Redirect endpoint"
+msgstr "Adreça de redirecció"
+
+#: app/Gateway/RedsysGatewayNoticeFieldSection.php:92
+msgid "REST endpoint"
+msgstr "Adreça REST"
+
+#: app/Gateway/RedsysGatewayNoticeFieldSection.php:96
+msgid "Callback uses HTTPS"
+msgstr "La notificació fa servir HTTPS"
+
+#: app/Gateway/RedsysGatewayNoticeFieldSection.php:98
+msgid "Latest callback notification"
+msgstr "Última notificació"
+
+#: app/Gateway/RedsysGatewayNoticeFieldSection.php:100
+msgid "Latest gateway error"
+msgstr "Últim error de la passarel·la"
+
+#: app/Gateway/RedsysGatewayPaymentStarter.php:35
+msgid "Redirecting to Redsys..."
+msgstr "Redirigint a Redsys..."
+
+#: app/Gateway/RedsysGatewayPaymentStarter.php:41
+#: app/Gateway/RedsysGatewayPaymentStarter.php:52
+msgid "Redsys handoff failed"
+msgstr "El pas a Redsys ha fallat"
+
+#: app/Gateway/RedsysGatewayPaymentStarter.php:108
+msgid "This currency is not supported by Redsys. Please choose another payment method."
+msgstr "Redsys no admet aquesta moneda. Tria un altre mètode de pagament."
+
+#: app/Gateway/RedsysGatewayPaymentStarter.php:109
+msgid "Redsys is temporarily unavailable due to incomplete store configuration. Please choose another payment method or contact the store."
+msgstr "Redsys no està disponible temporalment perquè la configuració de la botiga està incompleta. Tria un altre mètode de pagament o contacta amb la botiga."
+
+#: app/Gateway/RedsysGatewayPaymentStarter.php:114
+msgid "We could not start the Redsys payment. Please try again or choose another payment method."
+msgstr "No hem pogut iniciar el pagament amb Redsys. Torna-ho a provar o tria un altre mètode de pagament."
+
+#: app/Gateway/RedsysGatewayScaffoldResponses.php:19
+msgid "Settings saved successfully."
+msgstr "Configuració desada correctament."
+
+#: app/Gateway/RedsysHandoffFailureResponder.php:24
+#: app/Gateway/RedsysHandoffFailureResponder.php:41
+#: app/Gateway/RedsysHandoffFailureResponder.php:58
+#: app/Gateway/RedsysHandoffFailureResponder.php:78
+msgid "Redsys handoff rejected"
+msgstr "Pas a Redsys rebutjat"
+
+#: app/Gateway/RedsysHandoffFailureResponder.php:32
+msgid "Missing transaction hash for Redsys handoff."
+msgstr "Falta l'identificador de la transacció per passar a Redsys."
+
+#: app/Gateway/RedsysHandoffFailureResponder.php:49
+msgid "Unable to locate the FluentCart transaction for Redsys handoff."
+msgstr "No s'ha trobat la transacció de FluentCart per passar a Redsys."
+
+#: app/Gateway/RedsysHandoffFailureResponder.php:68
+msgid "This Redsys checkout handoff link is no longer valid. Please return to checkout and try again."
+msgstr "Aquest enllaç de pagament de Redsys ja no és vàlid. Torna a la pàgina de pagament i prova-ho un altre cop."
+
+#: app/Gateway/RedsysHandoffFailureResponder.php:86
+msgid "This Redsys payment is already complete."
+msgstr "Aquest pagament de Redsys ja està completat."
+
+#: app/Gateway/RedsysHandoffFailureResponder.php:98
+#: app/Gateway/RedsysHandoffFailureResponder.php:142
+msgid "Redsys handoff render failed"
+msgstr "No s'ha pogut mostrar el pas a Redsys"
+
+#: app/Gateway/RedsysHandoffFailureResponder.php:113
+msgid "We could not hand the checkout over to Redsys. Please return to the checkout and try again."
+msgstr "No hem pogut passar el pagament a Redsys. Torna a la pàgina de pagament i prova-ho un altre cop."
+
+#: app/Gateway/RedsysHandoffFailureResponder.php:132
+#: app/Gateway/RedsysHandoffPageRenderer.php:30
+msgid "Return to checkout"
+msgstr "Torna a la pàgina de pagament"
+
+#: app/Gateway/RedsysHandoffFailureResponder.php:135
+msgid "Redsys checkout"
+msgstr "Pagament amb Redsys"
+
+#: app/Gateway/RedsysHandoffPageRenderer.php:58
+msgid "Redirecting to Redsys"
+msgstr "Redirigint a Redsys"
+
+#: app/Gateway/RedsysHandoffPageRenderer.php:59
+msgid "One moment. Sending the payment request to Redsys."
+msgstr "Un moment. Estem enviant la sol·licitud de pagament a Redsys."
+
+#: app/Gateway/RedsysHandoffPageRenderer.php:62
+msgid "Continue to Redsys"
+msgstr "Continua a Redsys"
+
+#: app/Gateway/RedsysOrderDetailsHooks.php:289
+msgid "Redsys details"
+msgstr "Detalls de Redsys"
+
+#: app/Gateway/RedsysRefundProcessor.php:49
+msgid "Redsys refunds are not enabled for this gateway configuration."
+msgstr "Les devolucions de Redsys no estan activades en aquesta configuració."
+
+#: app/Gateway/RedsysRefundProcessor.php:56
+msgid "Transaction context is required to process a Redsys refund."
+msgstr "Calen les dades de la transacció per fer una devolució de Redsys."
+
+#: app/Gateway/RedsysRefundProcessor.php:73
+msgid "Transaction currency is required to process a Redsys refund."
+msgstr "Cal la moneda de la transacció per fer una devolució de Redsys."
+
+#: app/Gateway/RedsysRefundProcessor.php:80
+msgid "Refund amount must use the smallest whole unit of the transaction currency."
+msgstr "L'import de la devolució ha d'estar en la unitat mínima de la moneda de la transacció."
+
+#: app/Gateway/RedsysRefundProcessor.php:98
+msgid "A Redsys refund is already being processed for this transaction."
+msgstr "Ja s'està processant una devolució de Redsys per a aquesta transacció."
+
+#: app/Gateway/RedsysRefundProcessor.php:124
+msgid "A matching Redsys refund attempt is already pending or has already succeeded."
+msgstr "Ja hi ha una devolució de Redsys igual pendent o feta."
+
+#. translators: 1: Redsys refund response code, 2: Human-readable Redsys response description.
+#: app/Gateway/RedsysRefundProcessor.php:147
+#, php-format
+msgid "Redsys refund was rejected (%1$s): %2$s"
+msgstr "S'ha rebutjat la devolució de Redsys (%1$s): %2$s"
+
+#: app/Gateway/RedsysRefundProcessor.php:217
+#: app/Gateway/RedsysRefundProcessor.php:237
+msgid "Redsys refund outcome is unknown. Review the transaction in Redsys before retrying."
+msgstr "No se sap el resultat de la devolució de Redsys. Revisa la transacció a Redsys abans de repetir-la."
+
+#: app/Gateway/RedsysRefundProcessor.php:256
+msgid "Refund amount must be a positive integer in minor units."
+msgstr "L'import de la devolució ha de ser un enter positiu en unitats mínimes."
+
+#: app/Gateway/RedsysRefundProcessor.php:263
+msgid "Refund amount is required."
+msgstr "Cal l'import de la devolució."
+
+#: app/Gateway/RedsysRefundProcessor.php:278
+msgid "Refund amount exceeds the remaining refundable amount."
+msgstr "L'import de la devolució supera l'import que encara es pot retornar."
+
+#: app/Gateway/RedsysRefundProcessor.php:310
+msgid "confirmed Redsys transaction reference"
+msgstr "referència de la transacció confirmada de Redsys"
+
+#: app/Gateway/RedsysRefundProcessor.php:316
+msgid "Payment has not been confirmed yet. Cannot refund."
+msgstr "El pagament encara no s'ha confirmat. No es pot fer la devolució."
+
+#: app/Gateway/RedsysRefundProcessor.php:323
+msgid "Stored Redsys refund context does not match the confirmed transaction reference."
+msgstr "Les dades de devolució de Redsys desades no coincideixen amb la referència de la transacció confirmada."
+
+#: app/Gateway/RedsysRefundProcessor.php:337
+msgid "Stored Redsys refund context is incomplete. Missing the original payment mode."
+msgstr "Les dades de devolució de Redsys desades estan incompletes. Falta el mode de pagament original."
+
+#: app/Gateway/RedsysRefundProcessor.php:348
+#: app/Support/AdminNotice.php:82
+msgid "merchant code"
+msgstr "codi de comerç"
+
+#: app/Gateway/RedsysRefundProcessor.php:354
+msgid "Stored Redsys refund context is incomplete. Missing the original merchant code."
+msgstr "Les dades de devolució de Redsys desades estan incompletes. Falta el codi de comerç original."
+
+#: app/Gateway/RedsysRefundProcessor.php:365
+#: app/Support/AdminNotice.php:83
+msgid "terminal"
+msgstr "terminal"
+
+#: app/Gateway/RedsysRefundProcessor.php:371
+msgid "Stored Redsys refund context is incomplete. Missing the original terminal."
+msgstr "Les dades de devolució de Redsys desades estan incompletes. Falta el terminal original."
+
+#: app/Gateway/RedsysRefundProcessor.php:405
+msgid "Stored Redsys refund context is incomplete. Missing the original signature key fingerprint."
+msgstr "Les dades de devolució de Redsys desades estan incompletes. Falta l'empremta de la clau de signatura original."
+
+#: app/Gateway/RedsysRefundProcessor.php:411
+msgid "Stored Redsys refund context signature key no longer matches the current gateway configuration."
+msgstr "La clau de signatura de les dades de devolució desades ja no coincideix amb la configuració actual de la passarel·la."
+
+#: app/Gateway/RedsysRefundProcessor.php:426
+msgid "Stored Redsys refund context is incomplete. Missing the original merchant code and terminal."
+msgstr "Les dades de devolució de Redsys desades estan incompletes. Falten el codi de comerç i el terminal originals."
+
+#: app/Gateway/RedsysRefundProcessor.php:461
+msgid "stored Redsys order reference"
+msgstr "referència de comanda de Redsys desada"
+
+#: app/Gateway/RedsysRefundProcessor.php:463
+msgid "Stored Redsys refund context contains conflicting order references."
+msgstr "Les dades de devolució de Redsys desades contenen referències de comanda que no coincideixen."
+
+#: app/Gateway/RedsysRefundProcessor.php:480
+msgid "Stored Redsys refund context contains conflicting payment modes."
+msgstr "Les dades de devolució de Redsys desades contenen modes de pagament que no coincideixen."
+
+#. translators: %s: Human-readable Redsys refund context field label.
+#: app/Gateway/RedsysRefundProcessor.php:505
+#: app/Gateway/RedsysRefundProcessor.php:518
+#: app/Gateway/RedsysRefundProcessor.php:588
+#, php-format
+msgid "Stored Redsys refund context contains an invalid %s."
+msgstr "Les dades de devolució de Redsys desades contenen un valor no vàlid: %s."
+
+#. translators: %s: Human-readable Redsys refund context field label.
+#: app/Gateway/RedsysRefundProcessor.php:535
+#, php-format
+msgid "Stored Redsys refund context contains conflicting %s values."
+msgstr "Les dades de devolució de Redsys desades contenen valors que no coincideixen: %s."
+
+#: app/Gateway/RedsysRefundProcessor.php:652
+msgid "Stored Redsys refund context contains conflicting signature key fingerprints."
+msgstr "Les dades de devolució de Redsys desades contenen empremtes de la clau de signatura que no coincideixen."
+
+#: app/Gateway/RedsysRefundProcessor.php:670
+msgid "Stored Redsys refund context contains an invalid signature key fingerprint."
+msgstr "Les dades de devolució de Redsys desades contenen una empremta de la clau de signatura no vàlida."
+
+#: app/Gateway/RedsysSignedResponseAuthorisedHandler.php:70
+msgid "Redsys browser return reconciled"
+msgstr "Retorn del navegador des de Redsys conciliat"
+
+#: app/Gateway/RedsysSignedResponseAuthorisedHandler.php:71
+msgid "Redsys payment confirmed"
+msgstr "Pagament de Redsys confirmat"
+
+#: app/Gateway/RedsysSignedResponseContextResolver.php:161
+msgid "Redsys amount mismatch"
+msgstr "L'import de Redsys no coincideix"
+
+#: app/Gateway/RedsysSignedResponseContextResolver.php:187
+msgid "Redsys currency mismatch"
+msgstr "La moneda de Redsys no coincideix"
+
+#: app/Gateway/RedsysSignedResponseDeclinedHandler.php:36
+msgid "Redsys browser return decline recorded"
+msgstr "Denegació registrada en el retorn del navegador des de Redsys"
+
+#: app/Gateway/RedsysSignedResponseDeclinedHandler.php:37
+msgid "Redsys payment declined"
+msgstr "Pagament de Redsys denegat"
+
+#: app/Gateway/RedsysSignedResponseDuplicateHandler.php:26
+msgid "Redsys conflicting duplicate notification"
+msgstr "Notificació duplicada i contradictòria de Redsys"
+
+#: app/Gateway/RedsysSignedResponseOutcomeApplier.php:154
+msgid "Redsys refund notification received"
+msgstr "Notificació de devolució de Redsys rebuda"
+
+#: app/Gateway/RedsysSignedResponseOutcomeApplier.php:155
+msgid "Redsys refund notification declined"
+msgstr "Notificació de devolució de Redsys denegada"
+
+#: app/Gateway/RedsysSignedResponseOutcomeApplier.php:192
+msgid "Redsys cancellation notification received"
+msgstr "Notificació d'anul·lació de Redsys rebuda"
+
+#: app/Gateway/RedsysSignedResponseOutcomeApplier.php:193
+msgid "Redsys cancellation notification declined"
+msgstr "Notificació d'anul·lació de Redsys denegada"
+
+#: app/Gateway/RedsysSignedResponseOutcomeApplier.php:292
+msgid "Redsys browser return received"
+msgstr "Retorn del navegador des de Redsys rebut"
+
+#: app/Gateway/RedsysSignedResponseOutcomeApplier.php:293
+msgid "Redsys callback received"
+msgstr "Notificació de Redsys rebuda"
+
+#: app/Gateway/RedsysSubscriptions.php:67
+msgid "This subscription is not using Redsys as payment method."
+msgstr "Aquesta subscripció no fa servir Redsys com a mètode de pagament."
+
+#: app/Subscription/RedsysRecurringScaffoldGuard.php:31
+msgid "Redsys merchant code is required for recurring payments."
+msgstr "Cal el codi de comerç de Redsys per als pagaments recurrents."
+
+#: app/Subscription/RedsysRecurringScaffoldGuard.php:36
+msgid "Redsys terminal is required for recurring payments."
+msgstr "Cal el terminal de Redsys per als pagaments recurrents."
+
+#: app/Subscription/RedsysSubscriptionTokenizationIntentBuilder.php:53
+msgid "Transaction UUID is required for Redsys recurring tokenisation."
+msgstr "Cal l'UUID de la transacció per a la tokenització recurrent de Redsys."
+
+#: app/Subscription/RedsysSubscriptionTokenizationIntentBuilder.php:87
+msgid "Subscription identifier is required for Redsys recurring tokenisation."
+msgstr "Cal l'identificador de la subscripció per a la tokenització recurrent de Redsys."
+
+#: app/Support/AdminNotice.php:31
+msgid "FCHub Redsys requires FluentCart to be installed and activated."
+msgstr "FCHub Redsys necessita FluentCart instal·lat i activat."
+
+#. translators: 1: active store mode, 2: comma-separated list of missing credential labels.
+#: app/Support/AdminNotice.php:62
+#, php-format
+msgid "FCHub Redsys is active in %1$s mode, but the following credentials are missing: %2$s."
+msgstr "FCHub Redsys està actiu en mode %1$s, però falten aquestes credencials: %2$s."
+
+#: app/Support/AdminNotice.php:84
+msgid "signature key"
+msgstr "clau de signatura"
+
+#: app/Support/RedsysResponseCodes.php:50
+msgid "No Redsys response code has been recorded yet."
+msgstr "Encara no s'ha registrat cap codi de resposta de Redsys."
+
+#: app/Support/RedsysResponseCodes.php:54
+msgid "Payment authorised by Redsys."
+msgstr "Pagament autoritzat per Redsys."
+
+#. translators: %s: Redsys response code.
+#: app/Support/RedsysResponseCodes.php:63
+#, php-format
+msgid "Redsys declined or rejected the operation (code %s)."
+msgstr "Redsys ha denegat o rebutjat l'operació (codi %s)."
+
+#: app/Support/RedsysResponseCodes.php:76
+msgid "Card expired. Please use a valid card or another payment method."
+msgstr "Targeta caducada. Fes servir una targeta vàlida o un altre mètode de pagament."
+
+#: app/Support/RedsysResponseCodes.php:77
+msgid "Card is temporarily blocked or suspected of fraud by the issuing bank."
+msgstr "Targeta bloquejada temporalment o sota sospita de frau segons el banc emissor."
+
+#: app/Support/RedsysResponseCodes.php:78
+msgid "Operation not permitted for this card. Please try another card or payment method."
+msgstr "Operació no permesa per a aquesta targeta. Prova amb una altra targeta o un altre mètode de pagament."
+
+#: app/Support/RedsysResponseCodes.php:79
+msgid "PIN attempt limit exceeded."
+msgstr "S'ha superat el nombre d'intents del PIN."
+
+#: app/Support/RedsysResponseCodes.php:80
+msgid "Insufficient funds on the card."
+msgstr "La targeta no té saldo suficient."
+
+#: app/Support/RedsysResponseCodes.php:81
+msgid "Card is not registered or not valid."
+msgstr "Targeta no registrada o no vàlida."
+
+#: app/Support/RedsysResponseCodes.php:82
+msgid "Card is not active or not effective yet."
+msgstr "La targeta no està activa o encara no és efectiva."
+
+#: app/Support/RedsysResponseCodes.php:83
+msgid "Incorrect security code (CVV2/CVC2) or PIN."
+msgstr "Codi de seguretat (CVV2/CVC2) o PIN incorrecte."
+
+#: app/Support/RedsysResponseCodes.php:84
+msgid "Card is not supported by this payment terminal."
+msgstr "Aquest terminal de pagament no admet la targeta."
+
+#: app/Support/RedsysResponseCodes.php:85
+msgid "Cardholder authentication (3D Secure) failed."
+msgstr "L'autenticació del titular (3D Secure) ha fallat."
+
+#: app/Support/RedsysResponseCodes.php:86
+msgid "Payment declined by the issuing bank without a specific reason."
+msgstr "El banc emissor ha denegat el pagament sense indicar-ne el motiu."
+
+#: app/Support/RedsysResponseCodes.php:87
+msgid "Incorrect card expiry date."
+msgstr "Data de caducitat de la targeta incorrecta."
+
+#: app/Support/RedsysResponseCodes.php:88
+msgid "Strong Customer Authentication (3D Secure) is required for this payment."
+msgstr "Aquest pagament requereix autenticació reforçada del client (3D Secure)."
+
+#: app/Support/RedsysResponseCodes.php:89
+msgid "Card is temporarily blocked by the issuing bank."
+msgstr "El banc emissor ha bloquejat temporalment la targeta."
+
+#: app/Support/RedsysResponseCodes.php:90
+msgid "Cancellation authorised by Redsys."
+msgstr "Anul·lació autoritzada per Redsys."
+
+#: app/Support/RedsysResponseCodes.php:91
+msgid "Refund or confirmation authorised by Redsys."
+msgstr "Devolució o confirmació autoritzada per Redsys."
+
+#: app/Support/RedsysResponseCodes.php:92
+msgid "Merchant configuration is not valid for this operation."
+msgstr "La configuració del comerç no és vàlida per a aquesta operació."
+
+#: app/Support/RedsysResponseCodes.php:93
+msgid "Redsys system error. Please try again in a moment."
+msgstr "Error del sistema de Redsys. Torna-ho a provar d'aquí a un moment."
+
+#: app/Support/RedsysResponseCodes.php:94
+#: app/Support/RedsysResponseCodes.php:108
+msgid "Issuing bank is unavailable. Please try again shortly."
+msgstr "El banc emissor no està disponible. Torna-ho a provar d'aquí a una estona."
+
+#: app/Support/RedsysResponseCodes.php:95
+msgid "Duplicate order reference received by Redsys. Please retry checkout."
+msgstr "Redsys ha rebut un número de comanda repetit. Torna a fer el pagament."
+
+#: app/Support/RedsysResponseCodes.php:96
+msgid "Refund operation is not permitted for this transaction or terminal."
+msgstr "Devolució no permesa per a aquesta transacció o terminal."
+
+#: app/Support/RedsysResponseCodes.php:97
+msgid "Invalid card number length."
+msgstr "La longitud del número de targeta no és vàlida."
+
+#: app/Support/RedsysResponseCodes.php:98
+msgid "This payment method is not available for the card or terminal."
+msgstr "Aquest mètode de pagament no està disponible per a la targeta o el terminal."
+
+#: app/Support/RedsysResponseCodes.php:99
+msgid "Card does not exist or card number is invalid."
+msgstr "La targeta no existeix o el número no és vàlid."
+
+#: app/Support/RedsysResponseCodes.php:100
+msgid "Payment rejected by international card networks."
+msgstr "Pagament rebutjat per les xarxes internacionals de targetes."
+
+#: app/Support/RedsysResponseCodes.php:101
+msgid "Merchant requires 3D Secure, but this card is not enrolled for secure online purchases."
+msgstr "El comerç exigeix 3D Secure, però aquesta targeta no està donada d'alta per a compres segures per internet."
+
+#: app/Support/RedsysResponseCodes.php:102
+msgid "Secure online payments are not enabled on this Redsys terminal."
+msgstr "Aquest terminal de Redsys no té activats els pagaments segurs per internet."
+
+#: app/Support/RedsysResponseCodes.php:103
+msgid "Card check digit is invalid."
+msgstr "El dígit de control de la targeta no és vàlid."
+
+#: app/Support/RedsysResponseCodes.php:104
+msgid "Pre-authorisations are not allowed on this terminal."
+msgstr "Aquest terminal no permet preautoritzacions."
+
+#: app/Support/RedsysResponseCodes.php:105
+msgid "Card does not support pre-authorisations."
+msgstr "La targeta no admet preautoritzacions."
+
+#: app/Support/RedsysResponseCodes.php:106
+msgid "Transaction exceeded the terminal security limit."
+msgstr "L'operació supera el límit de seguretat del terminal."
+
+#: app/Support/RedsysResponseCodes.php:107
+msgid "Authentication failed or the cardholder challenge was rejected."
+msgstr "L'autenticació ha fallat o s'ha rebutjat la verificació del titular."
+
+#: app/Support/RedsysResponseCodes.php:109
+msgid "Error in confirmation sent by the merchant to Redsys."
+msgstr "Error en la confirmació que el comerç ha enviat a Redsys."
+
+#: app/Support/RedsysResponseCodes.php:110
+msgid "Merchant returned a negative confirmation to Redsys."
+msgstr "El comerç ha enviat una confirmació negativa a Redsys."
+
+#: app/Support/RedsysResponseCodes.php:111
+msgid "The payment was cancelled on the Redsys checkout page."
+msgstr "El pagament s'ha cancel·lat a la pàgina de pagament de Redsys."
+
+#: app/Support/RedsysResponseCodes.php:112
+msgid "Deferred authorisation was cancelled automatically by Redsys."
+msgstr "Redsys ha anul·lat automàticament l'autorització en diferit."
+
+#: app/Support/RedsysResponseCodes.php:113
+msgid "Deferred authorisation was cancelled by the merchant."
+msgstr "El comerç ha anul·lat l'autorització en diferit."
+
+#: app/Support/RedsysResponseCodes.php:114
+msgid "Another transaction with the same card is already being processed by Redsys. Please try again."
+msgstr "Redsys ja està processant una altra operació amb la mateixa targeta. Torna-ho a provar."
+
+#: app/Support/RedsysResponseCodes.php:115
+msgid "Payment is waiting for the cardholder to enter card details."
+msgstr "El pagament espera que el titular introdueixi les dades de la targeta."
+
+#: app/Support/RedsysResponseCodes.php:116
+msgid "Payment was redirected to the issuing bank for 3D Secure authentication and did not complete."
+msgstr "El pagament es va redirigir al banc emissor per a l'autenticació 3D Secure i no es va completar."
+
+#: app/Support/RedsysResponseCodes.php:117
+msgid "Invalid order reference format sent to Redsys (SIS0014)."
+msgstr "El format del número de comanda enviat a Redsys no és vàlid (SIS0014)."
+
+#: app/Support/RedsysResponseCodes.php:118
+msgid "Missing or invalid currency code sent to Redsys (SIS0015)."
+msgstr "Falta el codi de moneda enviat a Redsys o no és vàlid (SIS0015)."
+
+#: app/Support/RedsysResponseCodes.php:119
+msgid "Missing or invalid amount sent to Redsys (SIS0018)."
+msgstr "Falta l'import enviat a Redsys o no és vàlid (SIS0018)."
+
+#: app/Support/RedsysResponseCodes.php:120
+msgid "Missing merchant signature sent to Redsys (SIS0020)."
+msgstr "Falta la signatura del comerç enviada a Redsys (SIS0020)."
+
+#: app/Support/RedsysResponseCodes.php:121
+msgid "Empty merchant signature sent to Redsys (SIS0021)."
+msgstr "La signatura del comerç enviada a Redsys és buida (SIS0021)."
+
+#: app/Support/RedsysResponseCodes.php:122
+msgid "Invalid transaction type sent to Redsys (SIS0022)."
+msgstr "El tipus de transacció enviat a Redsys no és vàlid (SIS0022)."
+
+#: app/Support/RedsysResponseCodes.php:123
+msgid "Unknown transaction type sent to Redsys (SIS0023)."
+msgstr "El tipus de transacció enviat a Redsys és desconegut (SIS0023)."
+
+#: app/Support/RedsysResponseCodes.php:124
+msgid "Merchant or terminal is deactivated or cancelled in Redsys (SIS0028)."
+msgstr "El comerç o el terminal està desactivat o donat de baixa a Redsys (SIS0028)."
+
+#: app/Support/RedsysResponseCodes.php:125
+msgid "Invalid request message structure sent to Redsys (SIS0029)."
+msgstr "L'estructura del missatge enviat a Redsys no és vàlida (SIS0029)."
+
+#: app/Support/RedsysResponseCodes.php:126
+msgid "Invalid transaction type received by Redsys (SIS0030)."
+msgstr "Redsys ha rebut un tipus de transacció no vàlid (SIS0030)."
+
+#: app/Support/RedsysResponseCodes.php:127
+msgid "Invalid refund request parameters sent to Redsys (SIS0032)."
+msgstr "Els paràmetres de la devolució enviats a Redsys no són vàlids (SIS0032)."
+
+#: app/Support/RedsysResponseCodes.php:128
+msgid "Signature verification failed (SIS0042). Check the Redsys signature key for this mode."
+msgstr "La verificació de la signatura ha fallat (SIS0042). Comprova la clau de signatura de Redsys d'aquest mode."
+
+#: app/Support/RedsysResponseCodes.php:129
+msgid "Generic request processing or signature error in Redsys (SIS0043)."
+msgstr "Error genèric de Redsys en processar la petició o la signatura (SIS0043)."
+
+#: app/Support/RedsysResponseCodes.php:130
+msgid "Duplicate order reference (SIS0051). Please retry checkout to generate a fresh payment reference."
+msgstr "Número de comanda repetit (SIS0051). Torna a fer el pagament per generar una referència nova."
+
+#: app/Support/RedsysResponseCodes.php:131
+msgid "No original authorised operation found in Redsys for this refund (SIS0054)."
+msgstr "No s'ha trobat a Redsys l'operació original autoritzada per a aquesta devolució (SIS0054)."
+
+#: app/Support/RedsysResponseCodes.php:132
+msgid "The original Redsys operation is not authorised and cannot be refunded (SIS0056)."
+msgstr "L'operació original de Redsys no està autoritzada i no es pot retornar (SIS0056)."
+
+#: app/Support/RedsysResponseCodes.php:133
+msgid "Refund amount exceeds the remaining refundable amount in Redsys (SIS0057)."
+msgstr "L'import de la devolució supera l'import que encara es pot retornar a Redsys (SIS0057)."
+
+#: app/Support/RedsysResponseCodes.php:134
+msgid "Order reference does not meet Redsys format rules (SIS0077)."
+msgstr "El número de comanda no compleix les regles de format de Redsys (SIS0077)."
+
+#: app/Support/RedsysResponseCodes.php:135
+msgid "Selected payment method is not enabled on this Redsys terminal (SIS0078)."
+msgstr "El mètode de pagament triat no està activat en aquest terminal de Redsys (SIS0078)."
+
+#: app/Support/RedsysResponseCodes.php:136
+msgid "Transaction type is not enabled on this Redsys terminal (SIS0112)."
+msgstr "El tipus de transacció no està activat en aquest terminal de Redsys (SIS0112)."
+
+#: app/Support/RedsysResponseCodes.php:137
+msgid "This Redsys terminal does not have refunds enabled (SIS0214)."
+msgstr "Aquest terminal de Redsys no té activades les devolucions (SIS0214)."
+
+#: app/Support/RedsysResponseCodes.php:138
+msgid "Terminal only allows 3D Secure operations and rejected a non-secure direct request (SIS0218)."
+msgstr "El terminal només permet operacions 3D Secure i ha rebutjat una petició directa no segura (SIS0218)."
+
+#: app/Support/RedsysResponseCodes.php:139
+msgid "Card cannot be tokenised for recurring payments on this terminal (SIS0252)."
+msgstr "La targeta no es pot tokenitzar per a pagaments recurrents en aquest terminal (SIS0252)."
+
+#: app/Support/RedsysResponseCodes.php:140
+msgid "Card number failed check-digit validation (SIS0253)."
+msgstr "El número de targeta no ha superat la validació del dígit de control (SIS0253)."
+
+#: app/Support/RedsysResponseCodes.php:141
+msgid "This Redsys terminal is not enabled for deferred pre-authorisations (SIS0270)."
+msgstr "Aquest terminal de Redsys no té activades les preautoritzacions en diferit (SIS0270)."
+
+#: app/Support/RedsysResponseCodes.php:142
+msgid "Invalid or missing Ds_SignatureVersion sent to Redsys (SIS0429)."
+msgstr "Falta Ds_SignatureVersion en la petició a Redsys o no és vàlid (SIS0429)."
+
+#: app/Support/RedsysResponseCodes.php:143
+msgid "Redsys could not Base64-decode Ds_MerchantParameters (SIS0430)."
+msgstr "Redsys no ha pogut descodificar Ds_MerchantParameters en Base64 (SIS0430)."
+
+#: app/Support/RedsysResponseCodes.php:144
+msgid "Invalid JSON object inside Ds_MerchantParameters (SIS0431)."
+msgstr "L'objecte JSON de Ds_MerchantParameters no és vàlid (SIS0431)."
+
+#: app/Support/RedsysResponseCodes.php:145
+msgid "Invalid Redsys merchant code (FUC) sent in request (SIS0432)."
+msgstr "El codi de comerç (FUC) de Redsys enviat en la petició no és vàlid (SIS0432)."
+
+#: app/Support/RedsysResponseCodes.php:146
+msgid "Invalid Redsys terminal number sent in request (SIS0433)."
+msgstr "El número de terminal de Redsys enviat en la petició no és vàlid (SIS0433)."
+
+#: app/Support/RedsysResponseCodes.php:147
+msgid "Missing order reference (Ds_Merchant_Order) in Redsys request (SIS0434)."
+msgstr "Falta el número de comanda (Ds_Merchant_Order) en la petició a Redsys (SIS0434)."
+
+#: app/Support/RedsysResponseCodes.php:148
+msgid "Signature validation failed on Redsys REST request (SIS0435)."
+msgstr "La validació de la signatura ha fallat en la petició REST a Redsys (SIS0435)."
+
+#: app/Support/RedsysResponseCodes.php:149
+msgid "MIT exemption sent without valid COF or stored card reference (SIS0617)."
+msgstr "S'ha enviat una exempció MIT sense una referència COF o de targeta desada vàlida (SIS0617)."
+
+#: fchub-redsys.php:49
+msgid "FCHub Redsys requires PHP 8.3 or higher."
+msgstr "FCHub Redsys necessita PHP 8.3 o superior."

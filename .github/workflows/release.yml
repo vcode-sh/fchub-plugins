@@ -15,6 +15,8 @@ on:
       - 'fchub-portal-extender/v*'
       - 'fchub-wishlist/v*'
       - 'fchub-multi-currency/v*'
+      - 'fchub-redsys/v*'
+      - 'fchub-payment-plans/v*'
       - 'cartshift/v*'
 
 permissions:
@@ -81,6 +83,58 @@ jobs:
             exit 1
           fi
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: Check runtime versions and package contents
+        run: node --test tests/repository/plugin-version-contract.test.mjs tests/repository/plugin-package-contract.test.mjs
+
+  # Plugins outside the WordPress.org gates whose own suites guard the tag.
+  php-gates:
+    name: PHP gates (PHP ${{ matrix.php_version }})
+    needs: prepare
+    if: contains(fromJSON('["fchub-redsys","fchub-payment-plans"]'), needs.prepare.outputs.slug)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        php_version: ['8.4', '8.5']
+    defaults:
+      run:
+        working-directory: plugins/${{ needs.prepare.outputs.slug }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
+        with:
+          php-version: ${{ matrix.php_version }}
+          tools: composer:v2
+          coverage: none
+
+      - name: Validate Composer metadata
+        run: composer validate --strict --no-interaction
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Audit Composer dependencies
+        run: composer audit --locked --no-interaction
+
+      - name: Run PHPUnit
+        run: ./vendor/bin/phpunit
+
+      - name: Run static quality checks
+        if: matrix.php_version == '8.5'
+        run: composer check
+
   wporg-gates:
     name: WordPress.org tag gates
     needs: prepare
@@ -92,12 +146,14 @@ jobs:
 
   release:
     name: Publish release
-    needs: [prepare, wporg-gates]
+    needs: [prepare, wporg-gates, php-gates]
     if: >-
       always() &&
       needs.prepare.result == 'success' &&
       (needs.wporg-gates.result == 'success' ||
-      needs.wporg-gates.result == 'skipped')
+      needs.wporg-gates.result == 'skipped') &&
+      (needs.php-gates.result == 'success' ||
+      needs.php-gates.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -207,3 +263,16 @@ jobs:
             "${checksum_path}" \
             --title "${SLUG} v${VERSION}" \
             --notes-file release_notes.txt
+
+      - name: Verify the published archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SLUG="${{ needs.prepare.outputs.slug }}"
+          WORK="$(mktemp -d)"
+          gh release download "${GITHUB_REF_NAME}" --dir "$WORK"
+
+          cmp "${zip_path}" "$WORK/${zip_name}"
+          (cd "$WORK" && sha256sum -c "${zip_name}.sha256")
+          unzip -tq "$WORK/${zip_name}"
+          unzip -Z1 "$WORK/${zip_name}" | grep -Fx "${SLUG}/${SLUG}.php"

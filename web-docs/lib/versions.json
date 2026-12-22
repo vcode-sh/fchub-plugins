@@ -48,6 +48,18 @@
       "zipFilename": "fchub-multi-currency-1.4.8.zip",
       "mcpbFilename": null
     },
+    "fchub-redsys": {
+      "version": "1.0.2",
+      "tagName": "fchub-redsys/v1.0.2",
+      "zipFilename": "fchub-redsys-1.0.2.zip",
+      "mcpbFilename": null
+    },
+    "fchub-payment-plans": {
+      "version": "1.1.1",
+      "tagName": "fchub-payment-plans/v1.1.1",
+      "zipFilename": "fchub-payment-plans-1.1.1.zip",
+      "mcpbFilename": null
+    },
     "fchub-stream": {
       "version": "1.0.3",
       "tagName": "fchub-stream/v1.0.3",

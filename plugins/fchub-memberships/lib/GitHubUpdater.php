@@ -25,11 +25,9 @@ class FCHub_GitHub_Updater
     private const CACHE_TTL      = 6 * HOUR_IN_SECONDS;
 
     private const KNOWN_SLUGS = [
-        // Private-source plugins released to this same public repository so they
-        // update through the shared channel like the rest.
+        // Private source, released to this same public repository so it updates
+        // through the shared channel like the rest.
         'fchub',
-        'fchub-redsys',
-        'fchub-payment-plans',
         'fchub-p24',
         'fchub-fakturownia',
         'fchub-memberships',
@@ -37,6 +35,8 @@ class FCHub_GitHub_Updater
         'fchub-wishlist',
         'fchub-stream',
         'fchub-multi-currency',
+        'fchub-redsys',
+        'fchub-payment-plans',
         'cartshift',
     ];
 

@@ -32,6 +32,7 @@ on:
       - 'tests/repository/fchub-catalog.test.mjs'
       - 'tests/repository/plugin-dependency-locks.test.mjs'
       - 'tests/repository/plugin-version-contract.test.mjs'
+      - 'tests/repository/plugin-package-contract.test.mjs'
       - 'tests/repository/wporg-package-contract.test.mjs'
       - 'tests/repository/customer-portal-package-contract.test.mjs'
       - 'tests/repository/wporg-updater-sync-contract.test.mjs'
@@ -72,6 +73,7 @@ on:
       - 'tests/repository/fchub-catalog.test.mjs'
       - 'tests/repository/plugin-dependency-locks.test.mjs'
       - 'tests/repository/plugin-version-contract.test.mjs'
+      - 'tests/repository/plugin-package-contract.test.mjs'
       - 'tests/repository/wporg-package-contract.test.mjs'
       - 'tests/repository/customer-portal-package-contract.test.mjs'
       - 'tests/repository/wporg-updater-sync-contract.test.mjs'
@@ -104,6 +106,7 @@ jobs:
       cartshift: ${{ steps.scope.outputs.cartshift }}
       memberships: ${{ steps.scope.outputs.memberships }}
       portal_extender: ${{ steps.scope.outputs.portal_extender }}
+      payment_plans: ${{ steps.scope.outputs.payment_plans }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -208,7 +211,7 @@ jobs:
         run: bash scripts/wporg/install-static-analysis-dependencies.sh "${{ matrix.plugin }}"
 
       - name: Run static quality checks
-        if: matrix.php_version == '8.5' && (matrix.plugin == 'fchub-fakturownia' || matrix.plugin == 'fchub-multi-currency' || matrix.plugin == 'fchub-p24' || matrix.plugin == 'fchub-wishlist')
+        if: matrix.php_version == '8.5' && (matrix.plugin == 'fchub-fakturownia' || matrix.plugin == 'fchub-multi-currency' || matrix.plugin == 'fchub-p24' || matrix.plugin == 'fchub-payment-plans' || matrix.plugin == 'fchub-redsys' || matrix.plugin == 'fchub-wishlist')
         working-directory: plugins/${{ matrix.plugin }}
         run: composer check
 
@@ -485,6 +488,50 @@ jobs:
 
           echo "Build validation passed: $JS_COUNT JS file(s) in assets/dist/"
 
+  vite-build-payment-plans:
+    name: Vite Build (fchub-payment-plans)
+    needs: changes
+    if: needs.changes.outputs.payment_plans == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: plugins/fchub-payment-plans/frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: 'npm'
+          cache-dependency-path: plugins/fchub-payment-plans/frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check types
+        run: npm run typecheck
+
+      - name: Run JavaScript tests
+        run: npm test
+
+      # assets/admin/ is not committed, so this is the only place outside a
+      # release that proves the ZIP can be produced from a clean checkout.
+      - name: Build the distributable archive
+        working-directory: ${{ github.workspace }}
+        run: bash build.sh fchub-payment-plans
+
+      # Last, so a new advisory never hides a broken test or build.
+      - name: Audit JavaScript dependencies
+        run: npm audit --audit-level=high
+
   repository-contract:
     name: Repository contract (catalogue, plugin metadata, docs)
     runs-on: ubuntu-latest
@@ -510,7 +557,7 @@ jobs:
         run: node --test tests/repository/fchub-catalog.test.mjs
 
       - name: Run plugin metadata contracts
-        run: node --test tests/repository/plugin-dependency-locks.test.mjs tests/repository/plugin-version-contract.test.mjs
+        run: node --test tests/repository/plugin-dependency-locks.test.mjs tests/repository/plugin-version-contract.test.mjs tests/repository/plugin-package-contract.test.mjs
 
       - name: Verify FCHub documentation
         run: node scripts/check-fchub-docs.mjs

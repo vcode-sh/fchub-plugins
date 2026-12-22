@@ -218,8 +218,12 @@ than confirm it.
 - `fluentcart-mcp/` is a standalone Node.js MCP package, not a WordPress plugin.
 - The private FCHub product-centre source belongs in the sibling
   `../fchub-playground/wp-content/plugins/fchub/`; do not add it to this
-  monorepo. The same applies to `fchub-redsys`, `fchub-payment-plans` and
-  `better-oauth-wp`.
+  monorepo. The same applies to `better-oauth-wp` and to `natkam`, a private
+  client plugin.
+- `fchub-redsys` and `fchub-payment-plans` live here and are public, so they
+  stay generic: no client-specific logic. Payment Plans builds its admin app
+  from `frontend/` into `assets/admin/`, which is generated and not tracked;
+  `build.sh` rebuilds it for every ZIP.
 
 The two repositories are siblings under `fchub-repo/`, so `../fchub-playground`
 resolves from here. For the Docker WordPress environment, work from that
@@ -297,5 +301,8 @@ are recovery records, not templates for another attempt.
 cd plugins/fchub-p24 && composer install && ./vendor/bin/phpunit
 cd plugins/fchub-memberships && composer install && ./vendor/bin/phpunit
 cd plugins/cartshift && composer install && ./vendor/bin/phpunit
+cd plugins/fchub-redsys && composer install && composer check
+cd plugins/fchub-payment-plans && composer install && composer check
+cd plugins/fchub-payment-plans/frontend && npm ci && npm run lint && npm run typecheck && npm test
 ./build.sh fchub-p24
 ```

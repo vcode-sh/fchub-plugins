@@ -6,7 +6,9 @@ const phpPlugins = [
   'fchub-memberships',
   'fchub-multi-currency',
   'fchub-p24',
+  'fchub-payment-plans',
   'fchub-portal-extender',
+  'fchub-redsys',
   'fchub-thank-you',
   'fchub-wishlist',
 ]
@@ -24,6 +26,7 @@ const selectedWporg = new Set()
 let cartshift = false
 let memberships = false
 let portalExtender = false
+let paymentPlans = false
 
 function selectPlugin(slug) {
   if (phpPlugins.includes(slug)) {
@@ -37,6 +40,7 @@ function selectPlugin(slug) {
   cartshift ||= slug === 'cartshift'
   memberships ||= slug === 'fchub-memberships'
   portalExtender ||= slug === 'fchub-portal-extender'
+  paymentPlans ||= slug === 'fchub-payment-plans'
 }
 
 function selectAll() {
@@ -45,6 +49,7 @@ function selectAll() {
   cartshift = true
   memberships = true
   portalExtender = true
+  paymentPlans = true
 }
 
 if (process.argv.includes('--all')) {
@@ -62,6 +67,7 @@ if (process.argv.includes('--all')) {
       wporgPlugins.forEach((slug) => selectedWporg.add(slug))
       cartshift = true
       portalExtender = true
+      paymentPlans = true
       continue
     }
 
@@ -87,3 +93,4 @@ console.log(`wporg_plugins=${JSON.stringify(wporgPlugins.filter((slug) => select
 console.log(`cartshift=${cartshift}`)
 console.log(`memberships=${memberships}`)
 console.log(`portal_extender=${portalExtender}`)
+console.log(`payment_plans=${paymentPlans}`)

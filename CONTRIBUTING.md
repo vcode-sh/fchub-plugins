@@ -72,6 +72,22 @@ npm install && npm run build    # production
 npm install && npm run dev      # dev with HMR
 ```
 
+### fchub-redsys
+```bash
+composer install && composer check    # phpcs, phpstan, phpunit
+```
+
+### fchub-payment-plans
+```bash
+# PHP
+composer install && composer check    # phpcs, phpstan, phpunit, composer audit
+
+# Vue admin app. The bundle lands in assets/admin/ and is not committed,
+# so skip this step and the admin screen has nothing to show you.
+cd frontend && npm install && npm run build
+npm run lint && npm run typecheck && npm test
+```
+
 ### cartshift
 No build step. Just PHP doing PHP things.
 
@@ -81,7 +97,7 @@ I use a companion dev repo with volume mounts. Point your WordPress install's pl
 
 ## What Makes a Good PR
 
-- Tests, if the plugin has them (fchub-p24 and fchub-memberships do)
+- Tests, if the plugin has them (most of them do)
 - Doesn't break existing functionality (CI will catch you, but still)
 - Follows patterns already in the codebase
 - Has a description that explains what and why

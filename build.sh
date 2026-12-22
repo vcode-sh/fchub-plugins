@@ -23,6 +23,8 @@ ALL_PLUGINS=(
     "fchub-customer-portal|fchub-customer-portal.php"
     "fchub-wishlist|fchub-wishlist.php"
     "fchub-multi-currency|fchub-multi-currency.php"
+    "fchub-redsys|fchub-redsys.php"
+    "fchub-payment-plans|fchub-payment-plans.php"
     "cartshift|cartshift.php"
 )
 
@@ -60,10 +62,12 @@ success() { printf "${GREEN}✓${NC} %s\n" "$*"; }
 warn()    { printf "${YELLOW}⚠${NC} %s\n" "$*" >&2; }
 error()   { printf "${RED}✗${NC} %s\n" "$*" >&2; exit 1; }
 
+# LC_ALL=C because bc always writes a decimal point, and printf rejects one under
+# a comma-decimal locale: the archive was built, then the summary failed the run.
 human_size() {
     local bytes=$1
-    if   (( bytes >= 1048576 )); then printf "%.1f MB" "$(echo "scale=1; $bytes/1048576" | bc)"
-    elif (( bytes >= 1024 ));    then printf "%.1f KB" "$(echo "scale=1; $bytes/1024" | bc)"
+    if   (( bytes >= 1048576 )); then LC_ALL=C printf "%.1f MB" "$(echo "scale=1; $bytes/1048576" | bc)"
+    elif (( bytes >= 1024 ));    then LC_ALL=C printf "%.1f KB" "$(echo "scale=1; $bytes/1024" | bc)"
     else printf "%d B" "$bytes"
     fi
 }
@@ -120,7 +124,7 @@ usage() {
     printf "Build distribution ZIPs for FCHub plugins, each with a SHA-256 sidecar.\n\n"
     printf '%b' "${BOLD}Arguments:${NC}\n"
     printf "  plugin-slug    Build only the specified plugin (optional)\n"
-    printf "                 Valid slugs: fchub, fchub-p24, fchub-fakturownia, fchub-memberships, fchub-portal-extender, fchub-customer-portal, fchub-wishlist, fchub-multi-currency, cartshift\n"
+    printf "                 Valid slugs: fchub, fchub-p24, fchub-fakturownia, fchub-memberships, fchub-portal-extender, fchub-customer-portal, fchub-wishlist, fchub-multi-currency, fchub-redsys, fchub-payment-plans, cartshift\n"
     printf "                 Archived (built only when named): fchub-stream\n\n"
     printf '%b' "${BOLD}Examples:${NC}\n"
     printf "  ./build.sh                    Build all plugins except the archived ones\n"
@@ -506,6 +510,19 @@ for entry in "${PLUGINS[@]}"; do
             fi
             success "npm build complete"
         fi
+    fi
+
+    # Run npm build for fchub-payment-plans (frontend/ builds into assets/admin/)
+    if [ "$slug" = "fchub-payment-plans" ]; then
+        info "Running npm build for $slug/frontend ..."
+        (cd "$plugin_dir/frontend" && npm ci --silent && npm run build --silent)
+        # The PHP side resolves its bundles through these two manifests.
+        for manifest in manifest.json fc-spa-manifest.json; do
+            if [ ! -s "$plugin_dir/assets/admin/.vite/$manifest" ]; then
+                error "npm build failed — assets/admin/.vite/$manifest is missing"
+            fi
+        done
+        success "frontend build complete (assets/admin)"
     fi
 
     # Run npm build for fchub

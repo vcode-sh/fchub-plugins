@@ -28,7 +28,9 @@ const distributedPlugins = {
   "fchub-memberships": "fchub-memberships.php",
   "fchub-multi-currency": "fchub-multi-currency.php",
   "fchub-p24": "fchub-p24.php",
+  "fchub-payment-plans": "fchub-payment-plans.php",
   "fchub-portal-extender": "fchub-portal-extender.php",
+  "fchub-redsys": "fchub-redsys.php",
   "fchub-wishlist": "fchub-wishlist.php",
 };
 
@@ -97,7 +99,7 @@ test("the updater include is guarded so a missing file is never fatal", () => {
 
     assert.match(
       source,
-      /if\s*\(\s*file_exists\(\s*__DIR__\s*\.\s*'\/lib\/GitHubUpdater\.php'\s*\)\s*\)/,
+      /if\s*\(\s*(?:!\s*\$disableUpdater\s*&&\s*)?file_exists\(\s*__DIR__\s*\.\s*'\/lib\/GitHubUpdater\.php'\s*\)\s*\)/,
       `${slug} requires the updater without checking the file exists`,
     );
   }
