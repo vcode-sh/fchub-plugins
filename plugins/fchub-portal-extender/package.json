@@ -10,12 +10,12 @@
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
-    "element-plus": "^2.14.4",
+    "element-plus": "^2.14.10",
     "vue": "^3.5.41",
-    "vue-router": "^5.2.0"
+    "vue-router": "^5.7.6"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^6.0.8",
+    "@vitejs/plugin-vue": "^6.1.2",
     "esbuild": "^0.28.2",
     "vite": "^8.2.1"
   },
