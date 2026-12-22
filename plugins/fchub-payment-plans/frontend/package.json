@@ -15,20 +15,20 @@
   },
   "dependencies": {
     "@element-plus/icons-vue": "2.3.2",
-    "element-plus": "2.13.3",
+    "element-plus": "2.14.10",
     "vue": "3.5.48",
-    "vue-router": "4.6.4"
+    "vue-router": "5.7.6"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.4.6",
-    "@types/node": "24.11.0",
-    "@vitejs/plugin-vue": "6.0.4",
-    "@vue/test-utils": "2.4.6",
-    "@vue/tsconfig": "0.8.1",
-    "jsdom": "30.0.1",
-    "typescript": "5.9.3",
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "@vitejs/plugin-vue": "6.1.2",
+    "@vue/test-utils": "2.6.0",
+    "@vue/tsconfig": "0.9.1",
+    "jsdom": "31.3.0",
+    "typescript": "7.1.2",
     "vite": "8.4.5",
-    "vitest": "4.1.12",
-    "vue-tsc": "3.2.5"
+    "vitest": "5.1.2",
+    "vue-tsc": "3.4.3"
   }
 }
