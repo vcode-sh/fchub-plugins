@@ -3,57 +3,33 @@
     "file": "chunks/_plugin-vue_export-helper-CxndW8oA.js",
     "name": "_plugin-vue_export-helper"
   },
-  "_message-box-CNOpMS_R.js": {
-    "file": "chunks/message-box-CNOpMS_R.js",
-    "name": "message-box",
-    "imports": [
-      "_useApi-CROJJdhE-B6V5Fx-A.js"
-    ]
-  },
-  "_rolldown-runtime-hePW80VL.js": {
-    "file": "chunks/rolldown-runtime-hePW80VL.js",
-    "name": "rolldown-runtime"
-  },
-  "_useApi-CROJJdhE-B6V5Fx-A.js": {
-    "file": "chunks/useApi-CROJJdhE-B6V5Fx-A.js",
-    "name": "useApi-CROJJdhE",
-    "imports": [
-      "_rolldown-runtime-hePW80VL.js"
-    ]
-  },
   "resources/admin/main.js": {
-    "file": "fchub-portal-extender-admin-CuNOVN-_.js",
+    "file": "fchub-portal-extender-admin-tKkooiCJ.js",
     "name": "main",
     "src": "resources/admin/main.js",
     "isEntry": true,
-    "imports": [
-      "_rolldown-runtime-hePW80VL.js",
-      "_useApi-CROJJdhE-B6V5Fx-A.js",
-      "_message-box-CNOpMS_R.js"
-    ],
     "dynamicImports": [
       "resources/admin/pages/EndpointList.vue",
       "resources/admin/pages/EndpointEditor.vue"
     ]
   },
   "resources/admin/pages/EndpointEditor.vue": {
-    "file": "chunks/EndpointEditor-DZZmCHsk.js",
+    "file": "chunks/EndpointEditor-Cxx0ImAx.js",
     "name": "EndpointEditor",
     "src": "resources/admin/pages/EndpointEditor.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_useApi-CROJJdhE-B6V5Fx-A.js",
+      "resources/admin/main.js",
       "__plugin-vue_export-helper-CxndW8oA.js"
     ]
   },
   "resources/admin/pages/EndpointList.vue": {
-    "file": "chunks/EndpointList-CMej_d_H.js",
+    "file": "chunks/EndpointList-DXC_j11r.js",
     "name": "EndpointList",
     "src": "resources/admin/pages/EndpointList.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_useApi-CROJJdhE-B6V5Fx-A.js",
-      "_message-box-CNOpMS_R.js",
+      "resources/admin/main.js",
       "__plugin-vue_export-helper-CxndW8oA.js"
     ]
   },

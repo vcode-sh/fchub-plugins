@@ -43,13 +43,13 @@
     "fchub-multi-currency": {
       "displayName": "FCHub Multi-Currency",
       "mainFile": "fchub-multi-currency.php",
-      "firstWpOrgVersion": "1.4.7",
+      "firstWpOrgVersion": "1.4.8",
       "previousRelease": {
-        "version": "1.4.6",
-        "tag": "fchub-multi-currency/v1.4.6",
-        "commit": "6cf6acec6b1d6efdc568a5d4fcd487b1977f834d",
-        "asset": "fchub-multi-currency-1.4.6.zip",
-        "sha256": "8e861b27434b4fa521f136871f0fa62fb1ad886a76f71f3311ab859fac719816"
+        "version": "1.4.7",
+        "tag": "fchub-multi-currency/v1.4.7",
+        "commit": "582230f003414fa5d95f7d355413ac448ceb08eb",
+        "asset": "fchub-multi-currency-1.4.7.zip",
+        "sha256": "cfd051d322d6429254647d94feb9b6254ed076d3163314d95776c79db6a669ae"
       },
       "requiresWordPress": "7.0",
       "requiresPhp": "8.3",
