@@ -14,11 +14,11 @@
     "vue": "^3.5.41"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^6.0.8",
-    "@vue/test-utils": "^2.4.11",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/test-utils": "^2.6.0",
     "happy-dom": "^21.0.4",
     "vite": "^8.2.1",
-    "vitest": "^4.1.10"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "nanoid": "3.3.18",
